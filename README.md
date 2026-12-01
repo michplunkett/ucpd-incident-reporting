@@ -6,7 +6,7 @@ This application makes use of scraped incidents from the UCPD Daily Incident Rep
 - The Maroon Launches UChicago Police Department Incident Reporter: [Link](https://chicagomaroon.com/41255/grey-city/the-maroon-launches-uchicago-police-department-incident-reporter/)
 
 ## Project Requirements
-- Python version: `^3.11`
+- Python version: `3.14` only (`requires-python = "==3.14.*"`; App Engine runtime `python314`)
 - `uv` version: `0.5.7`
   - Download at: [link](https://docs.astral.sh/uv/).
 - Google Cloud Platform [service account](https://cloud.google.com/iam/docs/service-account-overview) with location of the `service_account.json` file stored in the environment variable: `GOOGLE_APPLICATION_CREDENTIALS`

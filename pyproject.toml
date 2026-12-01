@@ -4,7 +4,7 @@ version = "0.1.0"
 description = "This application makes use of scraped incidents from the UCPD Daily Incident Reports and displays them in a handful of ways."
 authors = ["michplunkett"]
 readme = "README.md"
-requires-python = ">=3.11"
+requires-python = "==3.14.*"
 dependencies = [
     "cachetools>=5.5.0",
     "fastapi==0.129.0",
@@ -22,3 +22,11 @@ dependencies = [
 dev = [
     "pre-commit>=4.6.0",
 ]
+
+[tool.ruff]
+target-version = "py314"
+line-length = 80
+
+[tool.ruff.lint]
+select = ["B", "C", "E", "F", "W", "I", "FAST", "RUF", "UP"]
+ignore = ["E203", "E402", "E501", "E261"]
