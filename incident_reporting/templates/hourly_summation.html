@@ -3,8 +3,7 @@
   UCPD Incident Reporter - Hourly Summation
 {% endblock title %}
 {% block graphic_script %}
-  <script type="text/javascript"
-          src="{{ url_for('static', path='/js/hourly_summation.js') }}"></script>
+  <script src="{{ url_for('static', path='/js/hourly_summation.js') }}"></script>
 {% endblock graphic_script %}
 {% block content %}
   <div id="category-selection">
@@ -22,5 +21,5 @@
   </div>
   <div id="visual-container"></div>
   <!-- Load visual once the visual-container div has loaded -->
-  <script type="text/javascript">createVisual();</script>
+  <script>createVisual();</script>
 {% endblock content %}
