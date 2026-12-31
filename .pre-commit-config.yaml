@@ -31,7 +31,7 @@ repos:
       - id: python-no-log-warn
 
   - repo: https://github.com/astral-sh/ruff-pre-commit
-    rev: v0.17.6
+    rev: v0.17.8
     hooks:
       - id: ruff
         types_or: [python,pyi]
@@ -41,7 +41,7 @@ repos:
         types_or: [python,pyi]
 
   - repo: https://github.com/Riverside-Healthcare/djLint
-    rev: v1.54.2
+    rev: v1.55.8
     hooks:
       - id: djlint-reformat
         pass_filenames: false
@@ -61,7 +61,7 @@ repos:
           - --ignore=H006,T028,H031,H021,H013,H011
 
   - repo: https://github.com/biomejs/pre-commit
-    rev: v2.6.8
+    rev: v2.6.12
     hooks:
       - id: biome-check
         language_version: lts
