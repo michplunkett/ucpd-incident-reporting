@@ -13,8 +13,9 @@ This application makes use of scraped incidents from the UCPD Daily Incident Rep
 - Google Cloud Platform project ID stored in the environment variable: `GOOGLE_CLOUD_PROJECT`
 
 ## Instructions to Run the Project
-1. Go into the base directory of the repository and type `make venv` or `uv env` into the terminal.
-2. Use the `make run` command.
+1. Go into the base directory of the repository and run `make install`. It creates `.venv` and installs the dependencies in `uv.lock`.
+2. Activate the environment with `source .venv/bin/activate`.
+3. Use the `make run` command.
 
 ## Technical Notes
 - Any modules should be added via the `uv add [module]` command.
@@ -22,7 +23,13 @@ This application makes use of scraped incidents from the UCPD Daily Incident Rep
 
 ## Standard Commands
 - `make`: Runs `create-requirements` and `lint`, respectively.
-- `make create-requirements`: Runs the `Poetry` command that creates an up-to-date `requirements.txt` file.
-- `make env`: Creates or activates a `uv` virtual environment.
-- `make lint`: Runs `pre-commit` and creates the `requirements.txt` file.
+- `make create-requirements`: Creates an up-to-date `requirements.txt` file from `pyproject.toml`. App Engine installs from it.
+- `make deploy`: Deploys the application to Google App Engine.
+- `make env`: Creates a `uv` virtual environment.
+- `make install`: Installs the dependencies into `.venv`.
+- `make lint`: Runs `pre-commit` on the codebase.
 - `make run`: Starts the `FastAPI` application.
+- `make test`: Runs the tests with `pytest` and prints a coverage report.
+
+## Tests
+The tests are in the `tests` directory and never connect to Google Cloud: the Datastore client is replaced with a fake one, so no credentials are needed to run them. Coverage settings are in `pyproject.toml`.
