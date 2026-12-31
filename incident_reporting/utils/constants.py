@@ -3,6 +3,7 @@ import os
 # Application Constants
 
 # Date/Time Constants
+CSV_DATE_TIME_FORMAT = "%Y-%m-%d %H:%M:%S%:z"
 TABLE_DATE_TIME_FORMAT = "%Y/%m/%d %H:%M"
 TIMEZONE_CHICAGO = "America/Chicago"
 UCPD_DATE_FORMAT = "%m/%d/%y %I:%M %p"

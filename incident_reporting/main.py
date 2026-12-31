@@ -30,6 +30,7 @@ from incident_reporting.utils.clustering import (
     create_cluster_map,
 )
 from incident_reporting.utils.constants import (
+    CSV_DATE_TIME_FORMAT,
     KEY_REPORTED,
     KEY_REPORTED_DATE,
     KEY_SEASON,
@@ -129,6 +130,14 @@ def serialize_map_incidents(df: pl.DataFrame) -> list[dict]:
             UCPD_DATE_FORMAT
         )
     return incidents
+
+
+def incidents_to_csv(df: pl.DataFrame) -> str:
+    """Write incidents as CSV, with the location as "latitude,longitude"."""
+    location = pl.col(KEY_VALIDATED_LOCATION).cast(pl.List(pl.String))
+    return df.with_columns(location.list.join(",")).write_csv(
+        datetime_format=CSV_DATE_TIME_FORMAT
+    )
 
 
 def rank_yearly_type_counts(incident_types: list[str]) -> list[tuple[str, int]]:
@@ -306,14 +315,13 @@ def get_all_incidents_as_file(
 ) -> StreamingResponse:
     log_page_visit("All incidents CSV", request)
     df, _ = client.get_last_year_of_incidents()
-    df_pandas = df.to_pandas()
     today = date.today().strftime("%m-%d-%Y")
     headers = {
         "Content-Disposition": f"attachment; filename=ucpd-incident-data.{today}.csv"
     }
 
     return StreamingResponse(
-        iter([df_pandas.to_csv(index=False)]),
+        iter([incidents_to_csv(df)]),
         media_type="text/csv",
         headers=headers,
     )

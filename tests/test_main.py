@@ -1,5 +1,7 @@
 """Test the web application without ever connecting to Google Cloud."""
 
+import csv
+import io
 import json
 import re
 from datetime import date, datetime
@@ -19,6 +21,7 @@ from incident_reporting.utils.constants import (
     KEY_VALIDATED_ADDRESS,
     KEY_VALIDATED_LOCATION,
     SEASON_OPTIONS,
+    TIMEZONE_CHICAGO,
 )
 
 
@@ -67,6 +70,13 @@ def incidents_df():
                 [41.78, -87.59],
             ],
         }
+    )
+
+
+def zoned_incidents_df():
+    """Give the report times a time zone, as the stored incidents have."""
+    return incidents_df().with_columns(
+        pl.col(KEY_REPORTED).dt.replace_time_zone(TIMEZONE_CHICAGO)
     )
 
 
@@ -264,7 +274,7 @@ def test_yearly_incident_counts(fake_nbd, client):
 
 
 def test_all_incidents_download(fake_nbd, client):
-    fake_nbd.df = pl.DataFrame({KEY_ID: ["24-1", "24-2"], KEY_TYPE: ["a", "b"]})
+    fake_nbd.df = zoned_incidents_df()
 
     response = client.get("/incidents/all")
 
@@ -273,11 +283,25 @@ def test_all_incidents_download(fake_nbd, client):
     disposition = response.headers["content-disposition"]
     assert disposition.startswith("attachment; filename=ucpd-incident-data.")
     assert disposition.endswith(".csv")
-    assert response.text.splitlines() == [
-        f"{KEY_ID},{KEY_TYPE}",
-        "24-1,a",
-        "24-2,b",
-    ]
+    assert response.text == main.incidents_to_csv(fake_nbd.df)
+
+
+@pytest.mark.parametrize(
+    ("row", "column", "expected"),
+    [
+        (0, KEY_ID, "24-1"),
+        (0, KEY_REPORTED, "2024-05-31 09:30:00-05:00"),
+        (2, KEY_REPORTED_DATE, "2024-07-04"),
+        (0, KEY_VALIDATED_LOCATION, "41.79,-87.6"),
+        (1, KEY_VALIDATED_ADDRESS, ""),
+    ],
+)
+def test_incidents_to_csv(row, column, expected):
+    text = main.incidents_to_csv(zoned_incidents_df())
+
+    rows = list(csv.DictReader(io.StringIO(text)))
+    assert len(rows) == 3
+    assert rows[row][column] == expected
 
 
 def test_serialize_map_incidents():
