@@ -1,20 +1,15 @@
 """Contains code relating to the Google Cloud Platform Datastore service."""
 
 import gzip
-import json
-import os
-from datetime import date, datetime, timedelta
+from datetime import date, timedelta
+from importlib import resources
 
 import polars as pl
 from google.cloud.datastore.helpers import GeoPoint
 from google.cloud.ndb import Client, GeoPtProperty, Model, StringProperty
-from google.oauth2 import service_account
 
+from incident_reporting.external.gcp_credentials import get_credentials
 from incident_reporting.utils.constants import (
-    ENV_GCP_CREDENTIALS,
-    ENV_GCP_DEPLOY,
-    FILE_OPEN_MODE_READ,
-    FILE_TYPE_JSON,
     KEY_REPORTED,
     KEY_REPORTED_DATE,
     KEY_TYPE,
@@ -23,6 +18,10 @@ from incident_reporting.utils.constants import (
     TIMEZONE_CHICAGO,
     UCPD_MDY_KEY_DATE_FORMAT,
     UTC_DATE_TIME_FORMAT,
+)
+from incident_reporting.utils.incident_types import (
+    parse_incident_types,
+    split_incident_types,
 )
 
 # Incidents of these types have been excluded from the list for the sake of
@@ -70,6 +69,8 @@ EXCLUDED_INCIDENT_TYPES = [
     "Warrant",
     "Well-Being",
 ]
+EXCLUDED_INCIDENT_TYPE_SET = frozenset(EXCLUDED_INCIDENT_TYPES)
+STORED_INCIDENTS_FILE = ("data", "incident_dump.csv.gz")
 
 
 class Incident(Model):
@@ -94,28 +95,12 @@ class GoogleNBD:
 
     ENTITY_TYPE = "Incident"
 
-    def __init__(self):
-        if ENV_GCP_CREDENTIALS.endswith(FILE_TYPE_JSON) or ENV_GCP_DEPLOY:
-            self.client = Client()
-        else:
-            credentials = service_account.Credentials.from_service_account_info(
-                json.loads(ENV_GCP_CREDENTIALS)
-            )
-            self.client = Client(credentials=credentials)
+    def __init__(self, client: Client | None = None):
+        self.client = client or Client(credentials=get_credentials())
 
     @staticmethod
-    def _list_to_parsed_list(unparsed_list: [str]) -> [str]:
-        parsed_set = set()
-        for element in unparsed_list:
-            if "/" in element:
-                for p in element.split("/"):
-                    fmt_element = p.strip()
-                    if p:
-                        parsed_set.add(fmt_element.replace("\n", " "))
-            else:
-                fmt_element = element.strip()
-                parsed_set.add(fmt_element.replace("\n", " "))
-        return list(parsed_set)
+    def _list_to_parsed_list(unparsed_list: list[str]) -> list[str]:
+        return parse_incident_types(unparsed_list)
 
     @staticmethod
     def _standardize_df(df: pl.DataFrame) -> pl.DataFrame:
@@ -133,7 +118,7 @@ class GoogleNBD:
         )
 
     @staticmethod
-    def _process_incidents(incidents: [Incident]) -> pl.DataFrame:
+    def _process_incidents(incidents: list[Incident]) -> pl.DataFrame:
         incident_list = []
         for i in incidents:
             record = {}
@@ -144,28 +129,41 @@ class GoogleNBD:
                 record[key] = value
             incident_list.append(record)
 
-        return GoogleNBD._standardize_df(pl.DataFrame(incident_list))
+        return GoogleNBD._standardize_df(
+            pl.from_dicts(incident_list, infer_schema_length=None)
+        )
 
     @staticmethod
     def _get_stored_incidents() -> pl.DataFrame:
-        file_path = (
-            os.getcwd().replace("\\", "/")
-            + "/incident_reporting/data/incident_dump.csv.gz"
+        dump = resources.files("incident_reporting").joinpath(
+            *STORED_INCIDENTS_FILE
         )
 
-        if not os.path.exists(file_path):
+        if not dump.is_file():
             return pl.DataFrame()
 
-        with gzip.open(file_path, FILE_OPEN_MODE_READ) as f:
-            return GoogleNBD._standardize_df(pl.read_csv(f.read()))
+        # Every stored column is text, so none of them should be inferred.
+        return GoogleNBD._standardize_df(
+            pl.read_csv(gzip.decompress(dump.read_bytes()), infer_schema=False)
+        )
 
     @staticmethod
     def _includes_excluded(i_type: str) -> bool:
-        i_type = i_type.split(" / ")
-        for i in i_type:
-            if i in EXCLUDED_INCIDENT_TYPES:
-                return True
-        return False
+        return not EXCLUDED_INCIDENT_TYPE_SET.isdisjoint(
+            split_incident_types(i_type)
+        )
+
+    @staticmethod
+    def _fetch_incidents_after(reported_date: date) -> list[Incident]:
+        """Fetch incidents reported after a date. Needs an NDB context."""
+        return (
+            Incident.query(
+                Incident.reported_date
+                > reported_date.strftime(UCPD_MDY_KEY_DATE_FORMAT)
+            )
+            .order(-Incident.reported_date)
+            .fetch()
+        )
 
     def _get_incidents_back_x_days(
         self, date_limit: date | None = None, exclude: bool = False
@@ -174,75 +172,66 @@ class GoogleNBD:
             date_limit = date(2000, 1, 1)
 
         stored_df = self._get_stored_incidents()
-
-        with self.client.context():
+        if not stored_df.is_empty():
             stored_df = stored_df.filter(
                 pl.col(KEY_REPORTED_DATE) >= date_limit
             )
 
-            # Check if the data frame has any rows.
-            if stored_df.shape[0]:
-                query = (
-                    Incident.query(
-                        Incident.reported_date
-                        > stored_df[KEY_REPORTED_DATE]
-                        .max()
-                        .strftime(UCPD_MDY_KEY_DATE_FORMAT)
-                    )
-                    .order(-Incident.reported_date)
-                    .fetch()
-                )
-
-                if len(query):
-                    query = self._process_incidents(query)
-
-                result = (
-                    pl.concat([stored_df, query]) if len(query) else stored_df
+        with self.client.context():
+            if stored_df.is_empty():
+                result = self._process_incidents(
+                    self._fetch_incidents_after(date_limit)
                 )
             else:
-                result = (
-                    Incident.query(
-                        Incident.reported_date
-                        > date_limit.strftime(UCPD_MDY_KEY_DATE_FORMAT)
-                    )
-                    .order(-Incident.reported_date)
-                    .fetch()
+                # Only the incidents newer than the stored file are queried.
+                newer = self._fetch_incidents_after(
+                    stored_df[KEY_REPORTED_DATE].max()
                 )
-                result = self._process_incidents(result)
+                result = (
+                    pl.concat(
+                        [stored_df, self._process_incidents(newer)],
+                        how="diagonal_relaxed",
+                    )
+                    if newer
+                    else stored_df
+                )
 
             if exclude:
                 result = result.filter(
-                    ~pl.col(KEY_TYPE).apply(self._includes_excluded)
+                    ~pl.col(KEY_TYPE).map_elements(
+                        self._includes_excluded, return_dtype=pl.Boolean
+                    )
                 )
 
             return result.sort(
                 [KEY_REPORTED_DATE, KEY_REPORTED], descending=True
             )
 
+    def _get_recent_incidents(
+        self, days: int, exclude: bool = False
+    ) -> tuple[pl.DataFrame, list[str]]:
+        df = self._get_incidents_back_x_days(
+            date.today() - timedelta(days=days), exclude
+        )
+        return df, parse_incident_types(df[KEY_TYPE].to_list())
+
     def get_last_30_days_of_incidents(
         self, exclude: bool = False
-    ) -> (pl.DataFrame, [str]):
-        df = self._get_incidents_back_x_days(
-            (datetime.today() - timedelta(days=30)).date(), exclude
-        )
-        return df, self._list_to_parsed_list(df[KEY_TYPE].to_list())
+    ) -> tuple[pl.DataFrame, list[str]]:
+        return self._get_recent_incidents(30, exclude)
 
     def get_last_90_days_of_incidents(
         self, exclude: bool = False
-    ) -> (pl.DataFrame, [str]):
-        df = self._get_incidents_back_x_days(
-            (datetime.today() - timedelta(days=90)).date(), exclude
-        )
-        return df, self._list_to_parsed_list(df[KEY_TYPE].to_list())
+    ) -> tuple[pl.DataFrame, list[str]]:
+        return self._get_recent_incidents(90, exclude)
 
     def get_last_year_of_incidents(
         self, exclude: bool = False
-    ) -> (pl.DataFrame, [str]):
-        df = self._get_incidents_back_x_days(
-            (datetime.today() - timedelta(days=365)).date(), exclude
-        )
-        return df, self._list_to_parsed_list(df[KEY_TYPE].to_list())
+    ) -> tuple[pl.DataFrame, list[str]]:
+        return self._get_recent_incidents(365, exclude)
 
-    def get_all_incidents(self, exclude: bool = False) -> (pl.DataFrame, [str]):
+    def get_all_incidents(
+        self, exclude: bool = False
+    ) -> tuple[pl.DataFrame, list[str]]:
         df = self._get_incidents_back_x_days(exclude=exclude)
-        return df, self._list_to_parsed_list(df[KEY_TYPE].to_list())
+        return df, parse_incident_types(df[KEY_TYPE].to_list())
