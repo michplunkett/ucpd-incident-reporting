@@ -1,7 +1,6 @@
 """The FastAPI application that presents the scraped UCPD incident data."""
 
 import json
-import logging
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from datetime import date
@@ -101,26 +100,6 @@ def get_client(request: Request) -> GoogleNBD:
 IncidentClient = Annotated[GoogleNBD, Depends(get_client)]
 
 
-def get_client_ip(request: Request) -> str:
-    """Find the IP address of the visitor, even behind a proxy."""
-    forwarded_for = request.headers.get("X-Forwarded-For")
-
-    if forwarded_for:
-        # X-Forwarded-For may contain multiple IPs, the first one is the
-        # client's IP.
-        return forwarded_for.split(",")[0].strip()
-
-    # If the X-Forwarded-For header is not available, fall back to
-    # request.client, which is missing for some kinds of connections.
-    return request.client.host if request.client else "unknown"
-
-
-def log_page_visit(page: str, request: Request) -> None:
-    logging.info(
-        "%s requested from this IP address: %s", page, get_client_ip(request)
-    )
-
-
 def serialize_map_incidents(df: pl.DataFrame) -> list[dict]:
     """Convert incidents with valid addresses into JSON-friendly dicts."""
     incidents = df.filter(pl.col(KEY_VALIDATED_ADDRESS) != "").to_dicts()
@@ -171,13 +150,11 @@ def get_cluster_map(client: GoogleNBD) -> dict:
 
 @app.get("/", response_class=HTMLResponse, status_code=HTTPStatus.OK)
 def home(request: Request) -> Response:
-    log_page_visit("Home page", request)
     return templates.TemplateResponse(request, "home.html")
 
 
 @app.get("/status", response_class=JSONResponse, status_code=HTTPStatus.OK)
 def status() -> JSONResponse:
-    logging.debug("Successful status check.")
     return JSONResponse(content="Everything is 💯")
 
 
@@ -196,8 +173,7 @@ def thirty_day_map(request: Request, client: IncidentClient) -> Response:
 @app.get(
     "/incidents/map", response_class=JSONResponse, status_code=HTTPStatus.OK
 )
-def get_map_incidents(request: Request, client: IncidentClient) -> JSONResponse:
-    log_page_visit("Incident map", request)
+def get_map_incidents(client: IncidentClient) -> JSONResponse:
     df, _ = client.get_last_30_days_of_incidents(True)
 
     return JSONResponse(content={"incidents": serialize_map_incidents(df)})
@@ -207,7 +183,6 @@ def get_map_incidents(request: Request, client: IncidentClient) -> JSONResponse:
     "/hourly_summation", response_class=HTMLResponse, status_code=HTTPStatus.OK
 )
 def hourly_summation(request: Request) -> Response:
-    log_page_visit("Hourly summation", request)
     return templates.TemplateResponse(
         request, "hourly_summation.html", {"seasons": SEASON_OPTIONS}
     )
@@ -238,7 +213,6 @@ def get_hourly_incidents(client: IncidentClient) -> JSONResponse:
     "/hex_clusters", response_class=HTMLResponse, status_code=HTTPStatus.OK
 )
 def hex_clusters(request: Request) -> Response:
-    log_page_visit("Hex clusters", request)
     return templates.TemplateResponse(
         request,
         "hex_clusters.html",
@@ -259,7 +233,6 @@ def get_incident_clusters(client: IncidentClient) -> JSONResponse:
     "/yearly_table", response_class=HTMLResponse, status_code=HTTPStatus.OK
 )
 def yearly_table(request: Request) -> Response:
-    log_page_visit("Yearly table", request)
     return templates.TemplateResponse(request, "yearly_table.html")
 
 
@@ -267,7 +240,6 @@ def yearly_table(request: Request) -> Response:
     "/yearly_summation", response_class=HTMLResponse, status_code=HTTPStatus.OK
 )
 def yearly_summation(request: Request) -> Response:
-    log_page_visit("Yearly summation", request)
     return templates.TemplateResponse(request, "yearly_summation.html")
 
 
@@ -312,10 +284,7 @@ def get_yearly_incident_counts(client: IncidentClient) -> JSONResponse:
     response_class=StreamingResponse,
     status_code=HTTPStatus.OK,
 )
-def get_all_incidents_as_file(
-    request: Request, client: IncidentClient
-) -> StreamingResponse:
-    log_page_visit("All incidents CSV", request)
+def get_all_incidents_as_file(client: IncidentClient) -> StreamingResponse:
     df, _ = client.get_last_year_of_incidents()
     today = date.today().strftime("%m-%d-%Y")
     headers = {

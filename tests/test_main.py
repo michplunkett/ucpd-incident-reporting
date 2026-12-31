@@ -9,7 +9,6 @@ from datetime import date, datetime
 import polars as pl
 import pytest
 from fastapi.testclient import TestClient
-from starlette.requests import Request
 
 from incident_reporting import main
 from incident_reporting.utils.constants import (
@@ -80,19 +79,6 @@ def zoned_incidents_df():
     )
 
 
-def make_request(headers=None, client=("9.9.9.9", 1234)):
-    return Request(
-        {
-            "type": "http",
-            "headers": [
-                (name.lower().encode(), value.encode())
-                for name, value in (headers or {}).items()
-            ],
-            "client": client,
-        }
-    )
-
-
 @pytest.fixture
 def fake_nbd():
     return FakeNBD(incidents_df(), types=["Battery", "Information", "Theft"])
@@ -116,25 +102,6 @@ def test_lifespan_sets_up_logging_and_the_client(monkeypatch):
         assert main.app.state.client is sentinel
 
     assert calls == ["logger"]
-
-
-@pytest.mark.parametrize(
-    ("headers", "request_client", "expected"),
-    [
-        ({"X-Forwarded-For": "1.2.3.4"}, ("9.9.9.9", 1234), "1.2.3.4"),
-        (
-            {"X-Forwarded-For": "1.2.3.4, 5.6.7.8"},
-            ("9.9.9.9", 1234),
-            "1.2.3.4",
-        ),
-        ({}, ("9.9.9.9", 1234), "9.9.9.9"),
-        ({}, None, "unknown"),
-    ],
-)
-def test_get_client_ip(headers, request_client, expected):
-    request = make_request(headers, request_client)
-
-    assert main.get_client_ip(request) == expected
 
 
 def test_status(client):

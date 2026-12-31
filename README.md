@@ -44,7 +44,7 @@ The site code is set by `GOATCOUNTER_CODE` in `app.yaml`. No script is added to 
 
 - To keep your own visits out of the counts, open the site once with `#toggle-goatcounter` at the end of the URL.
 - Ad blockers can hide some visitors.
-- Direct requests for the CSV file do not appear in GoatCounter, though the application logs still record them.
+- Direct requests for the CSV file do not appear in GoatCounter, though App Engine's request logs still record them.
 
 ## Tests
 The tests are in the `tests` directory and never connect to Google Cloud: the Datastore client is replaced with a fake one, so no credentials are needed to run them. Coverage settings are in `pyproject.toml`.
