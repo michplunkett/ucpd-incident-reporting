@@ -8,6 +8,34 @@ async function getMapIncidents() {
   return response.json();
 }
 
+// Built from elements, so that UCPD text is never read as HTML.
+function createInfoContent(incident) {
+  const content = document.createElement("div");
+  content.id = "content";
+
+  const title = document.createElement("p");
+  title.className = "incident-title";
+  title.textContent = incident.incident;
+  content.append(title);
+
+  for (const [label, value] of [
+    ["Predicted Address", incident.validated_address],
+    ["Listed Address", incident.location],
+    ["Reported Time", incident.occurred],
+    ["UCPD ID", incident.ucpd_id],
+    ["Description", incident.comments],
+  ]) {
+    const line = document.createElement("p");
+    line.className = "incident-information";
+    const name = document.createElement("b");
+    name.textContent = `${label}:`;
+    line.append(name, ` ${value}`);
+    content.append(line);
+  }
+
+  return content;
+}
+
 function createMap() {
   map = createBaseMap();
 
@@ -16,17 +44,6 @@ function createMap() {
     incidents = r.incidents;
 
     incidents.forEach((incident) => {
-      const content = `
-            <div id="content">
-              <p class="incident-title">${incident.incident}</p>
-              <p class="incident-information"><b>Predicted Address:</b> ${incident.validated_address}</p>
-              <p class="incident-information"><b>Listed Address:</b> ${incident.location}</p>
-              <p class="incident-information"><b>Reported Time:</b> ${incident.occurred}</p>
-              <p class="incident-information"><b>UCPD ID:</b> ${incident.ucpd_id}</p>
-              <p class="incident-information"><b>Description:</b> ${incident.comments}</p>
-            </div>
-        `;
-
       const marker = new google.maps.Marker({
         title: `${incident.incident} @ ${incident.occurred}`,
         position: new google.maps.LatLng(
@@ -44,7 +61,7 @@ function createMap() {
         }
 
         infoWindow = new google.maps.InfoWindow({
-          content: content,
+          content: createInfoContent(incident),
           ariaLabel: "Uluru",
         });
 

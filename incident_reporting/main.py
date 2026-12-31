@@ -3,7 +3,6 @@
 import json
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
-from datetime import date
 from http import HTTPStatus
 from pathlib import Path
 from threading import Lock
@@ -43,6 +42,7 @@ from incident_reporting.utils.constants import (
     UCPD_DATE_FORMAT,
     UCPD_MDY_DATE_FORMAT,
 )
+from incident_reporting.utils.dates import chicago_today
 from incident_reporting.utils.incident_types import (
     count_incident_types,
     split_incident_types,
@@ -278,7 +278,7 @@ def get_yearly_incident_counts(client: IncidentClient) -> JSONResponse:
 )
 def get_all_incidents_as_file(client: IncidentClient) -> StreamingResponse:
     df, _ = client.get_last_year_of_incidents()
-    today = date.today().strftime("%m-%d-%Y")
+    today = chicago_today().strftime("%m-%d-%Y")
     headers = {
         "Content-Disposition": f"attachment; filename=ucpd-incident-data.{today}.csv"
     }

@@ -269,16 +269,18 @@ def test_yearly_incident_counts(fake_nbd, client):
     assert fake_nbd.exclude_requests == [True]
 
 
-def test_all_incidents_download(fake_nbd, client):
+def test_all_incidents_download(fake_nbd, client, monkeypatch):
     fake_nbd.df = zoned_incidents_df()
+    monkeypatch.setattr(main, "chicago_today", lambda: date(2026, 12, 31))
 
     response = client.get("/incidents/all")
 
     assert response.status_code == 200
     assert response.headers["content-type"].startswith("text/csv")
     disposition = response.headers["content-disposition"]
-    assert disposition.startswith("attachment; filename=ucpd-incident-data.")
-    assert disposition.endswith(".csv")
+    assert disposition == (
+        "attachment; filename=ucpd-incident-data.12-31-2026.csv"
+    )
     assert response.text == main.incidents_to_csv(fake_nbd.df)
 
 

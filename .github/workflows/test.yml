@@ -1,7 +1,7 @@
 name: Run-Tests
 on:
-  push:
-    branches: [ main ]
+  # Pushes to main run these tests from the deploy workflow.
+  workflow_call:
   pull_request:
     branches: [ main ]
 
