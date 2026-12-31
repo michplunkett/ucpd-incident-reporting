@@ -161,6 +161,34 @@ def test_pages_that_need_no_data(client, path):
     assert response.headers["content-type"].startswith("text/html")
 
 
+@pytest.mark.parametrize(
+    "path",
+    [
+        "/",
+        "/thirty_day_map",
+        "/hex_clusters",
+        "/hourly_summation",
+        "/yearly_table",
+        "/yearly_summation",
+    ],
+)
+@pytest.mark.parametrize(("code", "expected"), [("example", True), ("", False)])
+def test_pages_load_goatcounter_only_with_a_code(
+    client, monkeypatch, path, code, expected
+):
+    monkeypatch.setitem(main.templates.env.globals, "goatcounter_code", code)
+
+    page = client.get(path).text
+
+    tag = 'data-goatcounter="https://example.goatcounter.com/count"'
+    assert (tag in page) is expected
+    assert ("gc.zgo.at/count.js" in page) is expected
+
+
+def test_csv_download_clicks_are_counted(client):
+    assert 'data-goatcounter-click="csv-download"' in client.get("/").text
+
+
 def test_thirty_day_map_lists_the_types_without_information(client, fake_nbd):
     response = client.get("/thirty_day_map")
 

@@ -18,6 +18,8 @@ ENV_GCP_DEPLOY = os.getenv("GCP_DEPLOY", "").strip().lower() in {
     "true",
     "yes",
 }
+# The "yourcode" in yourcode.goatcounter.com. Visits are only counted when set.
+ENV_GOATCOUNTER_CODE = os.getenv("GOATCOUNTER_CODE", "").strip()
 
 # File Constants
 FILE_TYPE_JSON = "json"

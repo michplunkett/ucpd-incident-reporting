@@ -31,6 +31,7 @@ from incident_reporting.utils.clustering import (
 )
 from incident_reporting.utils.constants import (
     CSV_DATE_TIME_FORMAT,
+    ENV_GOATCOUNTER_CODE,
     KEY_REPORTED,
     KEY_REPORTED_DATE,
     KEY_SEASON,
@@ -76,6 +77,7 @@ app.mount(
     name="static",
 )
 templates = Jinja2Templates(directory=str(Path(base_dir, "templates")))
+templates.env.globals["goatcounter_code"] = ENV_GOATCOUNTER_CODE
 
 app.add_middleware(
     CORSMiddleware,

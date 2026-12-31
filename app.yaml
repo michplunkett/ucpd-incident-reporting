@@ -4,6 +4,8 @@ entrypoint: gunicorn --worker-class uvicorn.workers.UvicornWorker --bind :$PORT 
 
 env_variables:
   GCP_DEPLOY: True
+  # The "yourcode" in yourcode.goatcounter.com. Visits are not counted if empty.
+  GOATCOUNTER_CODE: "michplunkett"
 
 handlers:
 - url: /.*
