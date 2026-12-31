@@ -32,19 +32,21 @@ class FakeNBD:
         self.df = df
         self.types = list(types)
         self.exclude_requests = []
+        self.methods = []
 
-    def _result(self, exclude):
+    def _result(self, method, exclude):
+        self.methods.append(method)
         self.exclude_requests.append(exclude)
         return self.df, list(self.types)
 
     def get_last_30_days_of_incidents(self, exclude=False):
-        return self._result(exclude)
+        return self._result("get_last_30_days_of_incidents", exclude)
 
     def get_last_year_of_incidents(self, exclude=False):
-        return self._result(exclude)
+        return self._result("get_last_year_of_incidents", exclude)
 
     def get_all_incidents(self, exclude=False):
-        return self._result(exclude)
+        return self._result("get_all_incidents", exclude)
 
 
 def incidents_df():
@@ -151,6 +153,8 @@ def test_pages_load_goatcounter_only_with_a_code(
     tag = 'data-goatcounter="https://example.goatcounter.com/count"'
     assert (tag in page) is expected
     assert ("gc.zgo.at/count.js" in page) is expected
+    # Without this, pages embedded in an iframe are not counted.
+    assert ('"allow_frame": true' in page) is expected
 
 
 def test_csv_download_clicks_are_counted(client):
@@ -252,7 +256,7 @@ def test_yearly_incident_counts(fake_nbd, client):
                 + ["Battery"] * 10
                 + ["Attempted Theft"] * 22
                 + ["Information"] * 30
-                + ["Trespass"] * 20
+                + ["Trespass"] * 19
             )
         }
     )
@@ -260,7 +264,7 @@ def test_yearly_incident_counts(fake_nbd, client):
     response = client.get("/incidents/yearly/counts")
 
     assert response.status_code == 200
-    # Information and types seen 20 times or fewer are left out, and a type
+    # Information and types seen fewer than 20 times are left out, and a type
     # that contains another type's name does not add to that type.
     assert response.json() == {
         "types": ["Battery", "Theft", "Attempted Theft"],
@@ -282,6 +286,22 @@ def test_all_incidents_download(fake_nbd, client, monkeypatch):
         "attachment; filename=ucpd-incident-data.12-31-2026.csv"
     )
     assert response.text == main.incidents_to_csv(fake_nbd.df)
+
+
+@pytest.mark.parametrize(
+    ("path", "method"),
+    [
+        ("/incidents/map", "get_last_30_days_of_incidents"),
+        ("/incidents/yearly", "get_last_year_of_incidents"),
+        ("/incidents/all", "get_all_incidents"),
+    ],
+)
+def test_data_routes_read_the_right_range(client, fake_nbd, path, method):
+    fake_nbd.df = zoned_incidents_df()
+
+    client.get(path)
+
+    assert fake_nbd.methods == [method]
 
 
 @pytest.mark.parametrize(
@@ -338,7 +358,8 @@ def test_serialized_map_incident_types_are_whole(incident_type, expected):
     ("incident_types", "expected"),
     [
         (["Theft"] * 21, [("Theft", 21)]),
-        (["Theft"] * 20, []),
+        (["Theft"] * 20, [("Theft", 20)]),
+        (["Theft"] * 19, []),
         (["Information"] * 30, []),
         (
             ["Theft / Battery"] * 21 + ["Battery"] * 5,

@@ -20,7 +20,7 @@
     <meta http-equiv="X-UA-Compatible" content="IE=edge">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="description"
-          content="A FastAPI application used present scraped UCPD data.">
+          content="A FastAPI application used to present scraped UCPD data.">
     <title>
       {% block title %}
         UCPD Incident Reporter
@@ -37,6 +37,7 @@
     {% endblock content %}
     {% if goatcounter_code %}
       <script data-goatcounter="https://{{ goatcounter_code }}.goatcounter.com/count"
+              data-goatcounter-settings='{"allow_frame": true}'
               async
               src="https://gc.zgo.at/count.js"></script>
     {% endif %}

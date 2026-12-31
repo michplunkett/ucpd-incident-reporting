@@ -53,7 +53,7 @@ from incident_reporting.utils.season_functions import (
 )
 
 # Since there are a LARGE number of incident types, the yearly counts are
-# limited to types that have a frequency higher than this.
+# limited to types that occur at least this many times.
 MINIMUM_YEARLY_TYPE_COUNT = 20
 SEASON_NAMES = ("fall", "spring", "summer", "total", "winter")
 # Clustering takes a while and the data changes rarely, so reuse the result.
@@ -114,12 +114,12 @@ def incidents_to_csv(df: pl.DataFrame) -> str:
 
 
 def rank_yearly_type_counts(incident_types: list[str]) -> list[tuple[str, int]]:
-    """Rank the types seen more than the minimum number of times."""
+    """Rank the types seen at least the minimum number of times."""
     counts = count_incident_types(incident_types)
     return [
         (i_type, count)
         for i_type, count in counts.most_common()
-        if count > MINIMUM_YEARLY_TYPE_COUNT and i_type != TYPE_INFORMATION
+        if count >= MINIMUM_YEARLY_TYPE_COUNT and i_type != TYPE_INFORMATION
     ]
 
 
@@ -277,7 +277,7 @@ def get_yearly_incident_counts(client: IncidentClient) -> JSONResponse:
     status_code=HTTPStatus.OK,
 )
 def get_all_incidents_as_file(client: IncidentClient) -> StreamingResponse:
-    df, _ = client.get_last_year_of_incidents()
+    df, _ = client.get_all_incidents()
     today = chicago_today().strftime("%m-%d-%Y")
     headers = {
         "Content-Disposition": f"attachment; filename=ucpd-incident-data.{today}.csv"

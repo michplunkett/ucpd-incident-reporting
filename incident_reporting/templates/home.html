@@ -10,7 +10,7 @@
       the <a href="https://incidentreports.uchicago.edu/" target="_blank">UCPD Incident Report</a> page.
     </p>
     <p>
-      If you would like to download the scraped UCPD data from the last 365 days, click here:
+      If you would like to download all the scraped UCPD data, click here:
       <a href='{{ url_for("get_all_incidents_as_file") }}'
          data-goatcounter-click="csv-download">Link</a>
     </p>
@@ -36,10 +36,10 @@
       </li>
       <li>
         A drilldown bar chart that allows you to see the type of events that happen at a given hour in a given season
-        based on data from 2011 to the most recently completed year: <a href='{{ url_for("hourly_summation") }}'>Link</a>
+        based on all the data from 2011 to now: <a href='{{ url_for("hourly_summation") }}'>Link</a>
       </li>
       <li>
-        A bar chart showing all incident types that occurred more than 20 times within the last
+        A bar chart showing all incident types that occurred at least 20 times within the last
         365 days: <a href='{{ url_for("yearly_summation") }}'>Link</a>
       </li>
     </ul>
