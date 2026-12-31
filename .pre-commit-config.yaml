@@ -4,6 +4,8 @@ repos:
     hooks:
       - id: trailing-whitespace
       - id: name-tests-test
+        args:
+          - --pytest-test-first
       - id: check-docstring-first
       - id: check-executables-have-shebangs
       - id: check-json
@@ -29,24 +31,17 @@ repos:
       - id: python-no-log-warn
 
   - repo: https://github.com/astral-sh/ruff-pre-commit
-    rev: v0.16.1
+    rev: v0.17.8
     hooks:
       - id: ruff
         types_or: [python,pyi]
         args:
           - --fix
-          - --target-version=py311
-          - --select=B,C,E,F,W,I,FAST,RUF,UP
-          - --line-length=80
-          - --ignore=E203,E402,E501,E261
       - id: ruff-format
         types_or: [python,pyi]
-        args:
-          - --target-version=py311
-          - --line-length=80
 
   - repo: https://github.com/Riverside-Healthcare/djLint
-    rev: v1.44.1
+    rev: v1.55.8
     hooks:
       - id: djlint-reformat
         pass_filenames: false
@@ -66,9 +61,10 @@ repos:
           - --ignore=H006,T028,H031,H021,H013,H011
 
   - repo: https://github.com/biomejs/pre-commit
-    rev: v2.5.7
+    rev: v2.6.12
     hooks:
       - id: biome-check
+        language_version: lts
         files: "incident_reporting/static/js/.+"
 
   - repo: https://github.com/rhysd/actionlint

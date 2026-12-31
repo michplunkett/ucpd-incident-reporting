@@ -1,11 +1,16 @@
+"""The FastAPI application that presents the scraped UCPD incident data."""
+
 import json
 import logging
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
 from datetime import date
 from http import HTTPMethod, HTTPStatus
 from pathlib import Path
+from typing import Annotated
 
 import polars as pl
-from fastapi import FastAPI, Request
+from fastapi import Depends, FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import (
     HTMLResponse,
@@ -28,15 +33,29 @@ from incident_reporting.utils.constants import (
     UCPD_DATE_FORMAT,
     UCPD_MDY_DATE_FORMAT,
 )
+from incident_reporting.utils.incident_types import count_incident_types
 from incident_reporting.utils.season_functions import (
     create_hour_and_breakdown_counts,
     create_seasonal_incident_totals,
 )
 
-init_logger()
+# Since there are a LARGE number of incident types, the yearly counts are
+# limited to types that have a frequency higher than this.
+MINIMUM_YEARLY_TYPE_COUNT = 20
+SEASON_NAMES = ("fall", "spring", "summer", "total", "winter")
 
-app = FastAPI(debug=True)
 base_dir = Path(__file__).resolve().parent
+
+
+@asynccontextmanager
+async def lifespan(app: FastAPI) -> AsyncIterator[None]:
+    """Set up logging and the Datastore client when the application starts."""
+    init_logger()
+    app.state.client = GoogleNBD()
+    yield
+
+
+app = FastAPI(lifespan=lifespan)
 
 app.mount(
     "/static",
@@ -44,8 +63,6 @@ app.mount(
     name="static",
 )
 templates = Jinja2Templates(directory=str(Path(base_dir, "templates")))
-
-client = GoogleNBD()
 
 app.add_middleware(
     CORSMiddleware,
@@ -61,23 +78,61 @@ app.add_middleware(
 )
 
 
-def log_page_visit(page: str, request: Request) -> None:
+def get_client(request: Request) -> GoogleNBD:
+    """Provide the Datastore client. Tests override this dependency."""
+    return request.app.state.client
+
+
+IncidentClient = Annotated[GoogleNBD, Depends(get_client)]
+
+
+def get_client_ip(request: Request) -> str:
+    """Find the IP address of the visitor, even behind a proxy."""
     forwarded_for = request.headers.get("X-Forwarded-For")
 
     if forwarded_for:
-        # X-Forwarded-For may contain multiple IPs, the first one is the client's IP
-        client_ip = forwarded_for.split(",")[0]
-    else:
-        # If the X-Forwarded-For header is not available, fall back to request.client
-        client_ip = request.client.host
+        # X-Forwarded-For may contain multiple IPs, the first one is the
+        # client's IP.
+        return forwarded_for.split(",")[0].strip()
 
-    logging.info(f"{page} requested from this IP address: {client_ip}")
+    # If the X-Forwarded-For header is not available, fall back to
+    # request.client, which is missing for some kinds of connections.
+    return request.client.host if request.client else "unknown"
+
+
+def log_page_visit(page: str, request: Request) -> None:
+    logging.info(
+        "%s requested from this IP address: %s", page, get_client_ip(request)
+    )
+
+
+def serialize_map_incidents(df: pl.DataFrame) -> list[dict]:
+    """Convert incidents with valid addresses into JSON-friendly dicts."""
+    incidents = df.filter(pl.col(KEY_VALIDATED_ADDRESS) != "").to_dicts()
+    for incident in incidents:
+        incident[KEY_REPORTED] = incident[KEY_REPORTED].strftime(
+            UCPD_MDY_DATE_FORMAT
+        )
+        incident[KEY_REPORTED_DATE] = incident[KEY_REPORTED_DATE].strftime(
+            UCPD_DATE_FORMAT
+        )
+    return incidents
+
+
+def rank_yearly_type_counts(incident_types: list[str]) -> list[tuple[str, int]]:
+    """Rank the types seen more than the minimum number of times."""
+    counts = count_incident_types(incident_types)
+    return [
+        (i_type, count)
+        for i_type, count in counts.most_common()
+        if count > MINIMUM_YEARLY_TYPE_COUNT and i_type != TYPE_INFORMATION
+    ]
 
 
 @app.get("/", response_class=HTMLResponse, status_code=HTTPStatus.OK)
 def home(request: Request) -> Response:
     log_page_visit("Home page", request)
-    return templates.TemplateResponse("home.html", {"request": request})
+    return templates.TemplateResponse(request, "home.html")
 
 
 @app.get("/status", response_class=JSONResponse, status_code=HTTPStatus.OK)
@@ -89,38 +144,23 @@ def status() -> JSONResponse:
 @app.get(
     "/thirty_day_map", response_class=HTMLResponse, status_code=HTTPStatus.OK
 )
-def thirty_day_map(request: Request) -> Response:
+def thirty_day_map(request: Request, client: IncidentClient) -> Response:
     _, types = client.get_last_30_days_of_incidents(True)
-    if TYPE_INFORMATION in types:
-        types.remove(TYPE_INFORMATION)
-    types.sort()
+    types = sorted(t for t in types if t != TYPE_INFORMATION)
 
     return templates.TemplateResponse(
-        "thirty_day_map.html", {"request": request, "types": types}
+        request, "thirty_day_map.html", {"types": types}
     )
 
 
 @app.get(
     "/incidents/map", response_class=JSONResponse, status_code=HTTPStatus.OK
 )
-def get_map_incidents(request: Request) -> JSONResponse:
+def get_map_incidents(request: Request, client: IncidentClient) -> JSONResponse:
     log_page_visit("Incident map", request)
     df, _ = client.get_last_30_days_of_incidents(True)
 
-    # Remove any incidents without valid addresses
-    df = df.filter(pl.col(KEY_VALIDATED_ADDRESS) != "")
-
-    # Convert date and datetime objects to strings
-    df_dict = df.to_dicts()
-    for i in range(len(df_dict)):
-        df_dict[i][KEY_REPORTED] = df_dict[i][KEY_REPORTED].strftime(
-            UCPD_MDY_DATE_FORMAT
-        )
-        df_dict[i][KEY_REPORTED_DATE] = df_dict[i][KEY_REPORTED_DATE].strftime(
-            UCPD_DATE_FORMAT
-        )
-
-    return JSONResponse(content={"incidents": df_dict})
+    return JSONResponse(content={"incidents": serialize_map_incidents(df)})
 
 
 @app.get(
@@ -128,61 +168,28 @@ def get_map_incidents(request: Request) -> JSONResponse:
 )
 def hourly_summation(request: Request) -> Response:
     log_page_visit("Hourly summation", request)
-    return templates.TemplateResponse(
-        "hourly_summation.html", {"request": request}
-    )
+    return templates.TemplateResponse(request, "hourly_summation.html")
 
 
 @app.get(
     "/incidents/hourly", response_class=JSONResponse, status_code=HTTPStatus.OK
 )
-def get_hourly_incidents() -> JSONResponse:
-    # There's likely a more efficient way to do this, but I'm in a bit of a
-    # rush. Here's hoping I address it later on.
-    # Create incident type totals by hour per season.
-    (
-        fall_hours,
-        spring_hours,
-        summer_hours,
-        total_hours,
-        winter_hours,
-    ) = create_seasonal_incident_totals(*client.get_all_incidents())
-
-    # Break those totals down to counts by hour and breakdowns per hour.
-    fall_hour_counts, fall_breakdown_counts = create_hour_and_breakdown_counts(
-        fall_hours
+def get_hourly_incidents(client: IncidentClient) -> JSONResponse:
+    # Create incident type totals by hour per season, then break those totals
+    # down to counts by hour and breakdowns per hour.
+    seasonal_totals = create_seasonal_incident_totals(
+        *client.get_all_incidents()
     )
-    (
-        spring_hour_counts,
-        spring_breakdown_counts,
-    ) = create_hour_and_breakdown_counts(spring_hours)
-    (
-        summer_hour_counts,
-        summer_breakdown_counts,
-    ) = create_hour_and_breakdown_counts(summer_hours)
-    (
-        total_hour_counts,
-        total_breakdown_counts,
-    ) = create_hour_and_breakdown_counts(total_hours, True)
-    (
-        winter_hour_counts,
-        winter_breakdown_counts,
-    ) = create_hour_and_breakdown_counts(winter_hours)
 
-    return JSONResponse(
-        content={
-            "fall_hour_counts": fall_hour_counts,
-            "fall_breakdown_counts": fall_breakdown_counts,
-            "spring_hour_counts": spring_hour_counts,
-            "spring_breakdown_counts": spring_breakdown_counts,
-            "summer_hour_counts": summer_hour_counts,
-            "summer_breakdown_counts": summer_breakdown_counts,
-            "total_hour_counts": total_hour_counts,
-            "total_breakdown_counts": total_breakdown_counts,
-            "winter_hour_counts": winter_hour_counts,
-            "winter_breakdown_counts": winter_breakdown_counts,
-        }
-    )
+    content = {}
+    for name, hours in zip(SEASON_NAMES, seasonal_totals, strict=True):
+        hour_counts, breakdown_counts = create_hour_and_breakdown_counts(
+            hours, name == "total"
+        )
+        content[f"{name}_hour_counts"] = hour_counts
+        content[f"{name}_breakdown_counts"] = breakdown_counts
+
+    return JSONResponse(content=content)
 
 
 @app.get(
@@ -190,7 +197,7 @@ def get_hourly_incidents() -> JSONResponse:
 )
 def yearly_table(request: Request) -> Response:
     log_page_visit("Yearly table", request)
-    return templates.TemplateResponse("yearly_table.html", {"request": request})
+    return templates.TemplateResponse(request, "yearly_table.html")
 
 
 @app.get(
@@ -198,9 +205,7 @@ def yearly_table(request: Request) -> Response:
 )
 def yearly_summation(request: Request) -> Response:
     log_page_visit("Yearly summation", request)
-    return templates.TemplateResponse(
-        "yearly_summation.html", {"request": request}
-    )
+    return templates.TemplateResponse(request, "yearly_summation.html")
 
 
 @app.get(
@@ -208,16 +213,18 @@ def yearly_summation(request: Request) -> Response:
     response_class=JSONResponse,
     status_code=HTTPStatus.OK,
 )
-def get_yearly_incidents() -> JSONResponse:
+def get_yearly_incidents(client: IncidentClient) -> JSONResponse:
     df, _ = client.get_last_year_of_incidents()
 
-    df_dict = df.to_dicts()
-    for idx in range(len(df_dict)):
-        df_dict[idx][KEY_REPORTED] = df_dict[idx][KEY_REPORTED].strftime(
+    incidents = df.to_dicts()
+    for incident in incidents:
+        incident[KEY_REPORTED] = incident[KEY_REPORTED].strftime(
             TABLE_DATE_TIME_FORMAT
         )
 
-    return JSONResponse(content={"incidents": json.dumps(df_dict, default=str)})
+    return JSONResponse(
+        content={"incidents": json.dumps(incidents, default=str)}
+    )
 
 
 @app.get(
@@ -225,32 +232,14 @@ def get_yearly_incidents() -> JSONResponse:
     response_class=JSONResponse,
     status_code=HTTPStatus.OK,
 )
-def get_yearly_incident_counts() -> JSONResponse:
-    df, types = client.get_last_year_of_incidents(True)
-
-    type_counts: {str: int} = {}
-    df_dict = df.to_dicts()
-    for i in range(len(df_dict)):
-        incident = df_dict[i]
-        for t in types:
-            if t in incident[KEY_TYPE]:
-                if t in type_counts:
-                    type_counts[t] += 1
-                else:
-                    type_counts[t] = 1
-
-    # Since there are a LARGE number of incident types, I want to limit it to
-    # types that have a frequency higher than 20 and aren't 'Information'.
-    type_counts_list = [
-        (k, type_counts[k])
-        for k in sorted(type_counts, key=type_counts.get, reverse=True)
-        if type_counts[k] > 20 and k not in ["", TYPE_INFORMATION]
-    ]
+def get_yearly_incident_counts(client: IncidentClient) -> JSONResponse:
+    df, _ = client.get_last_year_of_incidents(True)
+    type_counts = rank_yearly_type_counts(df[KEY_TYPE].to_list())
 
     return JSONResponse(
         content={
-            "counts": [tc[1] for tc in type_counts_list],
-            "types": [tc[0] for tc in type_counts_list],
+            "counts": [count for _, count in type_counts],
+            "types": [i_type for i_type, _ in type_counts],
         }
     )
 
@@ -260,7 +249,9 @@ def get_yearly_incident_counts() -> JSONResponse:
     response_class=StreamingResponse,
     status_code=HTTPStatus.OK,
 )
-def get_all_incidents_as_file(request: Request) -> StreamingResponse:
+def get_all_incidents_as_file(
+    request: Request, client: IncidentClient
+) -> StreamingResponse:
     log_page_visit("All incidents CSV", request)
     df, _ = client.get_last_year_of_incidents()
     df_pandas = df.to_pandas()

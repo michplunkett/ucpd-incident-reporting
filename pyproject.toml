@@ -4,7 +4,7 @@ version = "0.1.0"
 description = "This application makes use of scraped incidents from the UCPD Daily Incident Reports and displays them in a handful of ways."
 authors = ["michplunkett"]
 readme = "README.md"
-requires-python = ">=3.11"
+requires-python = "==3.14.*"
 dependencies = [
     "cachetools>=5.5.0",
     "fastapi==0.129.0",
@@ -13,12 +13,38 @@ dependencies = [
     "gunicorn>=23.0.0",
     "jinja2>=3.1.4",
     "pandas>=2.2.3",
-    "polars==0.20.0",
+    "polars>=1.17.1",
     "pyarrow>=18.1.0",
     "uvicorn[standard]>=0.32.1",
 ]
 
 [dependency-groups]
 dev = [
+    "httpx>=0.28.1",
     "pre-commit>=4.6.0",
+    "pytest>=8.3.4",
+    "pytest-cov>=6.0.0",
 ]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = ["--strict-markers", "--strict-config"]
+
+[tool.coverage.run]
+source = ["incident_reporting"]
+branch = true
+
+[tool.coverage.report]
+show_missing = true
+exclude_also = [
+    "if TYPE_CHECKING:",
+    'if __name__ == "__main__":',
+]
+
+[tool.ruff]
+target-version = "py314"
+line-length = 80
+
+[tool.ruff.lint]
+select = ["B", "C", "E", "F", "W", "I", "FAST", "RUF", "UP"]
+ignore = ["E203", "E402", "E501", "E261"]
