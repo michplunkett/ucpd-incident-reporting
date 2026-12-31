@@ -12,9 +12,11 @@ dependencies = [
     "google-cloud-ndb>=2.3.2",
     "gunicorn>=23.0.0",
     "jinja2>=3.1.4",
+    "numpy>=2.3.2",
     "pandas>=2.2.3",
     "polars>=1.17.1",
     "pyarrow>=18.1.0",
+    "scikit-learn>=1.7.2",
     "uvicorn[standard]>=0.32.1",
 ]
 
@@ -46,5 +48,13 @@ target-version = "py314"
 line-length = 80
 
 [tool.ruff.lint]
-select = ["B", "C", "E", "F", "W", "I", "FAST", "RUF", "UP"]
+select = ["B", "C", "E", "F", "W", "I", "FAST", "G010", "PGH", "RUF", "S307", "UP"]
 ignore = ["E203", "E402", "E501", "E261"]
+
+[tool.djlint]
+profile = "jinja"
+indent = 2
+format_css = true
+use_gitignore = true
+quiet = true
+ignore = "H006,T028,H031,H021,H013,H011"
