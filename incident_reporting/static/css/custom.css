@@ -1,5 +1,8 @@
+html,
 body {
-  font-family: "Georgia", "serif";
+  font-family: Georgia, serif;
+  height: 100%;
+  max-width: 100%;
 }
 
 #home-container {
@@ -153,7 +156,7 @@ div.dt-container .dt-length select.dt-input {
 }
 
 .gm-style {
-  font-family: "Georgia", "serif";
+  font-family: Georgia, serif;
 }
 
 .gm-style .gm-style-iw {
@@ -199,12 +202,4 @@ div.dt-container .dt-length select.dt-input {
 
 .incident-information:last-of-type {
   margin-bottom: 12px;
-}
-
-html,
-body {
-  height: 100%;
-  max-width: 100%;
-  margin: 0;
-  padding: 0;
 }
