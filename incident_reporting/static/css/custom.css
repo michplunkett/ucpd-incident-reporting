@@ -19,6 +19,67 @@ body {
   display: inline;
 }
 
+#category-selection select + label {
+  margin-left: 20px;
+}
+
+#hex-summary {
+  font-size: 14px;
+  margin-left: 12px;
+}
+
+/* The menus can wrap onto more lines here, so let the map fill what is left. */
+body:has(#hex-summary) {
+  display: flex;
+  flex-direction: column;
+}
+
+body:has(#hex-summary) #map-container {
+  flex: 1;
+  height: auto;
+}
+
+/* Too narrow for one row: line the labels and menus up in two columns. */
+@media (max-width: 1199px) {
+  body:has(#hex-summary) #category-selection {
+    align-items: center;
+    column-gap: 10px;
+    display: grid;
+    grid-template-columns: max-content minmax(0, 22rem);
+    padding-right: 20px;
+  }
+
+  body:has(#hex-summary) #category-selection select {
+    margin-left: 0;
+    min-width: 0;
+    text-overflow: ellipsis;
+    width: 100%;
+  }
+
+  body:has(#hex-summary) #category-selection label {
+    margin: 0 0 10px;
+  }
+
+  #category-selection #hex-summary {
+    /* Spans both columns, so it must not widen the label column. */
+    contain: inline-size;
+    display: block;
+    grid-column: 1 / -1;
+    margin: 0 0 8px;
+  }
+}
+
+/* On phones, shorten the labels so that the category names fit. */
+@media (max-width: 600px) {
+  body:has(#hex-summary) #category-selection {
+    grid-template-columns: max-content minmax(0, 1fr);
+  }
+
+  #category-selection .label-lead {
+    display: none;
+  }
+}
+
 /* Native select arrows ignore padding, so draw the arrow as a background. */
 :root {
   --select-chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 8'%3E%3Cpath d='M1 1.5l5 5 5-5' fill='none' stroke='%23444' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");

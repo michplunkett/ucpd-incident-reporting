@@ -1,6 +1,7 @@
 """Test the web application without ever connecting to Google Cloud."""
 
 import json
+import re
 from datetime import date, datetime
 
 import polars as pl
@@ -89,6 +90,7 @@ def fake_nbd():
 @pytest.fixture
 def client(fake_nbd):
     main.app.dependency_overrides[main.get_client] = lambda: fake_nbd
+    main.cluster_cache.clear()
     yield TestClient(main.app)
     main.app.dependency_overrides.clear()
 
@@ -132,7 +134,14 @@ def test_status(client):
 
 
 @pytest.mark.parametrize(
-    "path", ["/", "/hourly_summation", "/yearly_table", "/yearly_summation"]
+    "path",
+    [
+        "/",
+        "/hex_clusters",
+        "/hourly_summation",
+        "/yearly_table",
+        "/yearly_summation",
+    ],
 )
 def test_pages_that_need_no_data(client, path):
     response = client.get(path)
@@ -186,6 +195,30 @@ def test_hourly_incidents(client):
     assert content["fall_hour_counts"][9]["y"] == 0
     # 'Information' incidents are never counted.
     assert content["summer_hour_counts"][22]["y"] == 0
+
+
+@pytest.mark.parametrize(
+    ("select_id", "options"),
+    [
+        ("season-select", ["all", "spring", "summer", "fall", "winter"]),
+        ("category-select", ["violent", "sex_assault_gender", "narcotics"]),
+    ],
+)
+def test_hex_clusters_page_options(client, select_id, options):
+    page = client.get("/hex_clusters").text
+
+    select = page.split(f'id="{select_id}"')[1].split("</select>")[0]
+    assert re.findall(r'value="(\w+)"', select) == options
+
+
+def test_incident_clusters_are_cached_with_all_types(client, fake_nbd):
+    first = client.get("/incidents/clusters")
+    second = client.get("/incidents/clusters")
+
+    assert first.status_code == 200
+    assert list(first.json()) == list(main.CATEGORIES)
+    assert second.json() == first.json()
+    assert fake_nbd.exclude_requests == [False]
 
 
 def test_yearly_incidents(client):

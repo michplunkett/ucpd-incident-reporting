@@ -7,9 +7,11 @@ from contextlib import asynccontextmanager
 from datetime import date
 from http import HTTPMethod, HTTPStatus
 from pathlib import Path
+from threading import Lock
 from typing import Annotated
 
 import polars as pl
+from cachetools import TTLCache, cached
 from fastapi import Depends, FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import (
@@ -23,11 +25,18 @@ from fastapi.templating import Jinja2Templates
 
 from incident_reporting.external.google_logger import init_logger
 from incident_reporting.external.google_nbd import GoogleNBD
+from incident_reporting.utils.clustering import (
+    CATEGORIES,
+    SEASON_OPTIONS,
+    create_cluster_map,
+)
 from incident_reporting.utils.constants import (
     KEY_REPORTED,
     KEY_REPORTED_DATE,
+    KEY_SEASON,
     KEY_TYPE,
     KEY_VALIDATED_ADDRESS,
+    KEY_VALIDATED_LOCATION,
     TABLE_DATE_TIME_FORMAT,
     TYPE_INFORMATION,
     UCPD_DATE_FORMAT,
@@ -43,6 +52,9 @@ from incident_reporting.utils.season_functions import (
 # limited to types that have a frequency higher than this.
 MINIMUM_YEARLY_TYPE_COUNT = 20
 SEASON_NAMES = ("fall", "spring", "summer", "total", "winter")
+# Clustering takes a while and the data changes rarely, so reuse the result.
+CLUSTER_CACHE_SECONDS = 60 * 60
+cluster_cache: TTLCache = TTLCache(maxsize=1, ttl=CLUSTER_CACHE_SECONDS)
 
 base_dir = Path(__file__).resolve().parent
 
@@ -129,6 +141,23 @@ def rank_yearly_type_counts(incident_types: list[str]) -> list[tuple[str, int]]:
     ]
 
 
+@cached(cluster_cache, key=lambda _client: "clusters", lock=Lock())
+def get_cluster_map(client: GoogleNBD) -> dict:
+    """Cluster all incidents, including the privacy-sensitive types.
+
+    Only counts per hexagon are returned, and never fewer than MIN_HEX_COUNT.
+    """
+    df, _ = client.get_all_incidents()
+    return create_cluster_map(
+        df.select(
+            KEY_TYPE,
+            KEY_SEASON,
+            KEY_VALIDATED_LOCATION,
+            KEY_VALIDATED_ADDRESS,
+        ).iter_rows()
+    )
+
+
 @app.get("/", response_class=HTMLResponse, status_code=HTTPStatus.OK)
 def home(request: Request) -> Response:
     log_page_visit("Home page", request)
@@ -190,6 +219,27 @@ def get_hourly_incidents(client: IncidentClient) -> JSONResponse:
         content[f"{name}_breakdown_counts"] = breakdown_counts
 
     return JSONResponse(content=content)
+
+
+@app.get(
+    "/hex_clusters", response_class=HTMLResponse, status_code=HTTPStatus.OK
+)
+def hex_clusters(request: Request) -> Response:
+    log_page_visit("Hex clusters", request)
+    return templates.TemplateResponse(
+        request,
+        "hex_clusters.html",
+        {"categories": CATEGORIES, "seasons": SEASON_OPTIONS},
+    )
+
+
+@app.get(
+    "/incidents/clusters",
+    response_class=JSONResponse,
+    status_code=HTTPStatus.OK,
+)
+def get_incident_clusters(client: IncidentClient) -> JSONResponse:
+    return JSONResponse(content=get_cluster_map(client))
 
 
 @app.get(
