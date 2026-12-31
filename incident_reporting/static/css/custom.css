@@ -16,8 +16,32 @@ body {
   display: inline;
 }
 
+/* Native select arrows ignore padding, so draw the arrow as a background. */
+:root {
+  --select-chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 8'%3E%3Cpath d='M1 1.5l5 5 5-5' fill='none' stroke='%23444' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+}
+
 #category-selection .visual-select {
+  appearance: none;
+  background-image: var(--select-chevron);
+  background-position: right 0.8rem center;
+  background-repeat: no-repeat;
+  background-size: 0.7rem;
+  field-sizing: content;
   margin-bottom: 10px;
+  min-width: 10rem;
+  padding-right: 2.2rem;
+}
+
+/* Yearly table's page-length select; the selector must outrank DataTables. */
+div.dt-container .dt-length select.dt-input {
+  appearance: none;
+  background-image: var(--select-chevron);
+  background-position: right 0.6rem center;
+  background-repeat: no-repeat;
+  background-size: 0.65rem;
+  field-sizing: content;
+  padding: 4px 1.8rem 4px 0.6rem;
 }
 
 #visual-container {

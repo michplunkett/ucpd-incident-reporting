@@ -15,7 +15,7 @@ function createTable() {
       ],
       columnDefs: [
         {
-          className: "dt-left",
+          className: "dt-body-left dt-head-left",
           targets: "_all",
         },
         {
