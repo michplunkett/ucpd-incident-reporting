@@ -5,9 +5,9 @@ This application makes use of scraped incidents from the UCPD Daily Incident Rep
 - `/thirty_day_map`: A map of the incidents from the last 30 days.
 - `/hex_clusters`: A map of where violent, sexual assault and gender-based, and narcotic-related incidents cluster, for all seasons or one at a time.
 - `/hourly_summation`: Incident counts by hour of the day, for all seasons or one at a time.
-- `/yearly_summation`: The incident types that occurred more than 20 times in the last 365 days.
+- `/yearly_summation`: The incident types that occurred at least 20 times in the last 365 days.
 - `/yearly_table`: A searchable and filterable table of the incidents from the last 365 days.
-- `/incidents/all`: A CSV download of the incidents from the last 365 days.
+- `/incidents/all`: A CSV download of all the incidents.
 
 ## Article(s) Citing this Project
 - UChicago Police Department Incident Reporter: [Link](https://chicagomaroon.com/uchicago-police-department-incident-reporter/)
@@ -47,6 +47,7 @@ Visits to the deployed application are counted with [GoatCounter](https://www.go
 The site code is set by `GOATCOUNTER_CODE` in `app.yaml`. No script is added to the pages when it is empty or unset, as when running locally with `make run`. If you deploy your own copy of this project, replace the code with yours.
 
 - To keep your own visits out of the counts, open the site once with `#toggle-goatcounter` at the end of the URL.
+- Views of pages embedded in an iframe on another site are counted too. The embedding site normally shows up as the referrer.
 - Ad blockers can hide some visitors.
 - Direct requests for the CSV file do not appear in GoatCounter, though App Engine's request logs still record them.
 
