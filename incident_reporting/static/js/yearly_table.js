@@ -17,6 +17,8 @@ function createTable() {
       columnDefs: [
         {
           className: "dt-body-left dt-head-left",
+          // UCPD text is shown as text, not HTML.
+          render: DataTable.render.text(),
           targets: "_all",
         },
         {

@@ -19,6 +19,7 @@ from incident_reporting.utils.constants import (
     UCPD_MDY_KEY_DATE_FORMAT,
     UTC_DATE_TIME_FORMAT,
 )
+from incident_reporting.utils.dates import chicago_today
 from incident_reporting.utils.incident_types import (
     parse_incident_types,
     split_incident_types,
@@ -207,7 +208,7 @@ class GoogleNBD:
         self, days: int, exclude: bool = False
     ) -> tuple[pl.DataFrame, list[str]]:
         df = self._get_incidents_back_x_days(
-            date.today() - timedelta(days=days), exclude
+            chicago_today() - timedelta(days=days), exclude
         )
         return df, parse_incident_types(df[KEY_TYPE].to_list())
 

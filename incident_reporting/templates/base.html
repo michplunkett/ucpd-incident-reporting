@@ -35,5 +35,10 @@
   <body role="document">
     {% block content %}
     {% endblock content %}
+    {% if goatcounter_code %}
+      <script data-goatcounter="https://{{ goatcounter_code }}.goatcounter.com/count"
+              async
+              src="https://gc.zgo.at/count.js"></script>
+    {% endif %}
   </body>
 </html>

@@ -4,8 +4,14 @@ on:
     branches: [ main ]
 
 jobs:
+  test:
+    permissions:
+      contents: 'read'
+    uses: ./.github/workflows/test.yml
+
   deploy:
     name: Deploying to Google Cloud
+    needs: test
     runs-on: ubuntu-latest
 
     permissions:

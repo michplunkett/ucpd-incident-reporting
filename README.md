@@ -7,6 +7,7 @@ This application makes use of scraped incidents from the UCPD Daily Incident Rep
 - `/hourly_summation`: Incident counts by hour of the day, for all seasons or one at a time.
 - `/yearly_summation`: The incident types that occurred more than 20 times in the last 365 days.
 - `/yearly_table`: A searchable and filterable table of the incidents from the last 365 days.
+- `/incidents/all`: A CSV download of the incidents from the last 365 days.
 
 ## Article(s) Citing this Project
 - UChicago Police Department Incident Reporter: [Link](https://chicagomaroon.com/uchicago-police-department-incident-reporter/)
@@ -36,6 +37,18 @@ This application makes use of scraped incidents from the UCPD Daily Incident Rep
 - `make lint`: Runs `pre-commit` on the codebase.
 - `make run`: Starts the `FastAPI` application.
 - `make test`: Runs the tests with `pytest` and prints a coverage report.
+
+## Deployment
+A push to `main` runs the tests and, only if they pass, deploys the application to Google App Engine.
+
+## Counting Visits
+Visits to the deployed application are counted with [GoatCounter](https://www.goatcounter.com/) and shown at [michplunkett.goatcounter.com](https://michplunkett.goatcounter.com). The dashboard has the page views, and clicks on the home page's CSV link show up as the `csv-download` event.
+
+The site code is set by `GOATCOUNTER_CODE` in `app.yaml`. No script is added to the pages when it is empty or unset, as when running locally with `make run`. If you deploy your own copy of this project, replace the code with yours.
+
+- To keep your own visits out of the counts, open the site once with `#toggle-goatcounter` at the end of the URL.
+- Ad blockers can hide some visitors.
+- Direct requests for the CSV file do not appear in GoatCounter, though App Engine's request logs still record them.
 
 ## Tests
 The tests are in the `tests` directory and never connect to Google Cloud: the Datastore client is replaced with a fake one, so no credentials are needed to run them. Coverage settings are in `pyproject.toml`.

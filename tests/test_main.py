@@ -9,7 +9,6 @@ from datetime import date, datetime
 import polars as pl
 import pytest
 from fastapi.testclient import TestClient
-from starlette.requests import Request
 
 from incident_reporting import main
 from incident_reporting.utils.constants import (
@@ -18,6 +17,7 @@ from incident_reporting.utils.constants import (
     KEY_REPORTED_DATE,
     KEY_SEASON,
     KEY_TYPE,
+    KEY_TYPES,
     KEY_VALIDATED_ADDRESS,
     KEY_VALIDATED_LOCATION,
     SEASON_OPTIONS,
@@ -80,19 +80,6 @@ def zoned_incidents_df():
     )
 
 
-def make_request(headers=None, client=("9.9.9.9", 1234)):
-    return Request(
-        {
-            "type": "http",
-            "headers": [
-                (name.lower().encode(), value.encode())
-                for name, value in (headers or {}).items()
-            ],
-            "client": client,
-        }
-    )
-
-
 @pytest.fixture
 def fake_nbd():
     return FakeNBD(incidents_df(), types=["Battery", "Information", "Theft"])
@@ -118,25 +105,6 @@ def test_lifespan_sets_up_logging_and_the_client(monkeypatch):
     assert calls == ["logger"]
 
 
-@pytest.mark.parametrize(
-    ("headers", "request_client", "expected"),
-    [
-        ({"X-Forwarded-For": "1.2.3.4"}, ("9.9.9.9", 1234), "1.2.3.4"),
-        (
-            {"X-Forwarded-For": "1.2.3.4, 5.6.7.8"},
-            ("9.9.9.9", 1234),
-            "1.2.3.4",
-        ),
-        ({}, ("9.9.9.9", 1234), "9.9.9.9"),
-        ({}, None, "unknown"),
-    ],
-)
-def test_get_client_ip(headers, request_client, expected):
-    request = make_request(headers, request_client)
-
-    assert main.get_client_ip(request) == expected
-
-
 def test_status(client):
     response = client.get("/status")
 
@@ -159,6 +127,34 @@ def test_pages_that_need_no_data(client, path):
 
     assert response.status_code == 200
     assert response.headers["content-type"].startswith("text/html")
+
+
+@pytest.mark.parametrize(
+    "path",
+    [
+        "/",
+        "/thirty_day_map",
+        "/hex_clusters",
+        "/hourly_summation",
+        "/yearly_table",
+        "/yearly_summation",
+    ],
+)
+@pytest.mark.parametrize(("code", "expected"), [("example", True), ("", False)])
+def test_pages_load_goatcounter_only_with_a_code(
+    client, monkeypatch, path, code, expected
+):
+    monkeypatch.setitem(main.templates.env.globals, "goatcounter_code", code)
+
+    page = client.get(path).text
+
+    tag = 'data-goatcounter="https://example.goatcounter.com/count"'
+    assert (tag in page) is expected
+    assert ("gc.zgo.at/count.js" in page) is expected
+
+
+def test_csv_download_clicks_are_counted(client):
+    assert 'data-goatcounter-click="csv-download"' in client.get("/").text
 
 
 def test_thirty_day_map_lists_the_types_without_information(client, fake_nbd):
@@ -273,16 +269,18 @@ def test_yearly_incident_counts(fake_nbd, client):
     assert fake_nbd.exclude_requests == [True]
 
 
-def test_all_incidents_download(fake_nbd, client):
+def test_all_incidents_download(fake_nbd, client, monkeypatch):
     fake_nbd.df = zoned_incidents_df()
+    monkeypatch.setattr(main, "chicago_today", lambda: date(2026, 12, 31))
 
     response = client.get("/incidents/all")
 
     assert response.status_code == 200
     assert response.headers["content-type"].startswith("text/csv")
     disposition = response.headers["content-disposition"]
-    assert disposition.startswith("attachment; filename=ucpd-incident-data.")
-    assert disposition.endswith(".csv")
+    assert disposition == (
+        "attachment; filename=ucpd-incident-data.12-31-2026.csv"
+    )
     assert response.text == main.incidents_to_csv(fake_nbd.df)
 
 
@@ -310,6 +308,30 @@ def test_serialize_map_incidents():
     assert len(incidents) == 2
     assert incidents[1][KEY_REPORTED] == "07/04/2024"
     assert incidents[1][KEY_VALIDATED_LOCATION] == [41.78, -87.59]
+
+
+@pytest.mark.parametrize(
+    ("row", "expected"),
+    [(0, ["Theft"]), (1, ["Information"])],
+)
+def test_serialized_map_incidents_list_their_types(row, expected):
+    assert (
+        main.serialize_map_incidents(incidents_df())[row][KEY_TYPES] == expected
+    )
+
+
+@pytest.mark.parametrize(
+    ("incident_type", "expected"),
+    [
+        ("Theft / Battery", ["Theft", "Battery"]),
+        ("Attempted Theft", ["Attempted Theft"]),
+        ("Motor Vehicle\nTheft", ["Motor Vehicle Theft"]),
+    ],
+)
+def test_serialized_map_incident_types_are_whole(incident_type, expected):
+    df = incidents_df().with_columns(pl.lit(incident_type).alias(KEY_TYPE))
+
+    assert main.serialize_map_incidents(df)[0][KEY_TYPES] == expected
 
 
 @pytest.mark.parametrize(

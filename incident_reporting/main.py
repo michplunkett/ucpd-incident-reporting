@@ -1,11 +1,9 @@
 """The FastAPI application that presents the scraped UCPD incident data."""
 
 import json
-import logging
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
-from datetime import date
-from http import HTTPMethod, HTTPStatus
+from http import HTTPStatus
 from pathlib import Path
 from threading import Lock
 from typing import Annotated
@@ -13,7 +11,6 @@ from typing import Annotated
 import polars as pl
 from cachetools import TTLCache, cached
 from fastapi import Depends, FastAPI, Request
-from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import (
     HTMLResponse,
     JSONResponse,
@@ -31,10 +28,12 @@ from incident_reporting.utils.clustering import (
 )
 from incident_reporting.utils.constants import (
     CSV_DATE_TIME_FORMAT,
+    ENV_GOATCOUNTER_CODE,
     KEY_REPORTED,
     KEY_REPORTED_DATE,
     KEY_SEASON,
     KEY_TYPE,
+    KEY_TYPES,
     KEY_VALIDATED_ADDRESS,
     KEY_VALIDATED_LOCATION,
     SEASON_OPTIONS,
@@ -43,7 +42,11 @@ from incident_reporting.utils.constants import (
     UCPD_DATE_FORMAT,
     UCPD_MDY_DATE_FORMAT,
 )
-from incident_reporting.utils.incident_types import count_incident_types
+from incident_reporting.utils.dates import chicago_today
+from incident_reporting.utils.incident_types import (
+    count_incident_types,
+    split_incident_types,
+)
 from incident_reporting.utils.season_functions import (
     create_hour_and_breakdown_counts,
     create_seasonal_incident_totals,
@@ -76,19 +79,7 @@ app.mount(
     name="static",
 )
 templates = Jinja2Templates(directory=str(Path(base_dir, "templates")))
-
-app.add_middleware(
-    CORSMiddleware,
-    allow_origins=[
-        "http://0.0.0.0:8000",
-        "https://0.0.0.0:8000",
-        "https://total-thinker-381819.uc.r.appspot.com/",
-        "https://ucpd-incident-reporter.michplunkett.com/",
-    ],
-    allow_credentials=True,
-    allow_methods=[HTTPMethod.GET],
-    allow_headers=["*"],
-)
+templates.env.globals["goatcounter_code"] = ENV_GOATCOUNTER_CODE
 
 
 def get_client(request: Request) -> GoogleNBD:
@@ -97,26 +88,6 @@ def get_client(request: Request) -> GoogleNBD:
 
 
 IncidentClient = Annotated[GoogleNBD, Depends(get_client)]
-
-
-def get_client_ip(request: Request) -> str:
-    """Find the IP address of the visitor, even behind a proxy."""
-    forwarded_for = request.headers.get("X-Forwarded-For")
-
-    if forwarded_for:
-        # X-Forwarded-For may contain multiple IPs, the first one is the
-        # client's IP.
-        return forwarded_for.split(",")[0].strip()
-
-    # If the X-Forwarded-For header is not available, fall back to
-    # request.client, which is missing for some kinds of connections.
-    return request.client.host if request.client else "unknown"
-
-
-def log_page_visit(page: str, request: Request) -> None:
-    logging.info(
-        "%s requested from this IP address: %s", page, get_client_ip(request)
-    )
 
 
 def serialize_map_incidents(df: pl.DataFrame) -> list[dict]:
@@ -129,6 +100,8 @@ def serialize_map_incidents(df: pl.DataFrame) -> list[dict]:
         incident[KEY_REPORTED_DATE] = incident[KEY_REPORTED_DATE].strftime(
             UCPD_DATE_FORMAT
         )
+        # The map's type filter matches whole types, so they are sent split up.
+        incident[KEY_TYPES] = split_incident_types(incident[KEY_TYPE])
     return incidents
 
 
@@ -169,13 +142,11 @@ def get_cluster_map(client: GoogleNBD) -> dict:
 
 @app.get("/", response_class=HTMLResponse, status_code=HTTPStatus.OK)
 def home(request: Request) -> Response:
-    log_page_visit("Home page", request)
     return templates.TemplateResponse(request, "home.html")
 
 
 @app.get("/status", response_class=JSONResponse, status_code=HTTPStatus.OK)
 def status() -> JSONResponse:
-    logging.debug("Successful status check.")
     return JSONResponse(content="Everything is 💯")
 
 
@@ -194,8 +165,7 @@ def thirty_day_map(request: Request, client: IncidentClient) -> Response:
 @app.get(
     "/incidents/map", response_class=JSONResponse, status_code=HTTPStatus.OK
 )
-def get_map_incidents(request: Request, client: IncidentClient) -> JSONResponse:
-    log_page_visit("Incident map", request)
+def get_map_incidents(client: IncidentClient) -> JSONResponse:
     df, _ = client.get_last_30_days_of_incidents(True)
 
     return JSONResponse(content={"incidents": serialize_map_incidents(df)})
@@ -205,7 +175,6 @@ def get_map_incidents(request: Request, client: IncidentClient) -> JSONResponse:
     "/hourly_summation", response_class=HTMLResponse, status_code=HTTPStatus.OK
 )
 def hourly_summation(request: Request) -> Response:
-    log_page_visit("Hourly summation", request)
     return templates.TemplateResponse(
         request, "hourly_summation.html", {"seasons": SEASON_OPTIONS}
     )
@@ -236,7 +205,6 @@ def get_hourly_incidents(client: IncidentClient) -> JSONResponse:
     "/hex_clusters", response_class=HTMLResponse, status_code=HTTPStatus.OK
 )
 def hex_clusters(request: Request) -> Response:
-    log_page_visit("Hex clusters", request)
     return templates.TemplateResponse(
         request,
         "hex_clusters.html",
@@ -257,7 +225,6 @@ def get_incident_clusters(client: IncidentClient) -> JSONResponse:
     "/yearly_table", response_class=HTMLResponse, status_code=HTTPStatus.OK
 )
 def yearly_table(request: Request) -> Response:
-    log_page_visit("Yearly table", request)
     return templates.TemplateResponse(request, "yearly_table.html")
 
 
@@ -265,7 +232,6 @@ def yearly_table(request: Request) -> Response:
     "/yearly_summation", response_class=HTMLResponse, status_code=HTTPStatus.OK
 )
 def yearly_summation(request: Request) -> Response:
-    log_page_visit("Yearly summation", request)
     return templates.TemplateResponse(request, "yearly_summation.html")
 
 
@@ -310,12 +276,9 @@ def get_yearly_incident_counts(client: IncidentClient) -> JSONResponse:
     response_class=StreamingResponse,
     status_code=HTTPStatus.OK,
 )
-def get_all_incidents_as_file(
-    request: Request, client: IncidentClient
-) -> StreamingResponse:
-    log_page_visit("All incidents CSV", request)
+def get_all_incidents_as_file(client: IncidentClient) -> StreamingResponse:
     df, _ = client.get_last_year_of_incidents()
-    today = date.today().strftime("%m-%d-%Y")
+    today = chicago_today().strftime("%m-%d-%Y")
     headers = {
         "Content-Disposition": f"attachment; filename=ucpd-incident-data.{today}.csv"
     }

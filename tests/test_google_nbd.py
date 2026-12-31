@@ -259,10 +259,12 @@ def test_recent_incidents_use_the_right_date_limit(
         return pl.DataFrame({KEY_TYPE: ["Theft / Battery", "Theft", None]})
 
     monkeypatch.setattr(nbd, "_get_incidents_back_x_days", fake_get_incidents)
+    today = date(2026, 12, 31)
+    monkeypatch.setattr(google_nbd, "chicago_today", lambda: today)
 
     df, types = getattr(nbd, method)(True)
 
-    assert received == [(date.today() - timedelta(days=days), True)]
+    assert received == [(today - timedelta(days=days), True)]
     assert df.height == 3
     assert types == ["Battery", "Theft"]
 
