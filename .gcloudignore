@@ -13,7 +13,6 @@
 .git
 .gitignore
 
-# Python pycache:
-__pycache__/
-# Ignored by the build system
-/setup.cfg
+# Everything Git ignores, including the virtual environment and the
+# credentials file that the deploy workflow's sign-in step writes.
+#!include:.gitignore
