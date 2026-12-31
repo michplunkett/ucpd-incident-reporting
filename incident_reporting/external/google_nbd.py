@@ -99,10 +99,6 @@ class GoogleNBD:
         self.client = client or Client(credentials=get_credentials())
 
     @staticmethod
-    def _list_to_parsed_list(unparsed_list: list[str]) -> list[str]:
-        return parse_incident_types(unparsed_list)
-
-    @staticmethod
     def _standardize_df(df: pl.DataFrame) -> pl.DataFrame:
         return df.with_columns(
             pl.col(KEY_REPORTED)

@@ -3,6 +3,7 @@
   UCPD Incident Reporter - Monthly Map
 {% endblock title %}
 {% block graphic_script %}
+  <script src="{{ url_for('static', path='/js/map_common.js') }}"></script>
   <script src="{{ url_for('static', path='/js/thirty_day_map.js') }}"></script>
 {% endblock graphic_script %}
 {% block content %}
@@ -14,6 +15,5 @@
     </select>
   </div>
   <div id="map-container"></div>
-  <script async
-          src="https://maps.googleapis.com/maps/api/js?key=AIzaSyC7LDqcFvKtE2u_SRUiZY4OR-KSOryqAAs&callback=initMap&loading=async"></script>
+  {% include "google_maps.html" %}
 {% endblock content %}

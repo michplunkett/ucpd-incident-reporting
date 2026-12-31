@@ -1,0 +1,28 @@
+{% extends "base.html" %}
+{% block title %}
+  UCPD Incident Reporter - Incident Clusters
+{% endblock title %}
+{% block graphic_script %}
+  <script src="{{ url_for('static', path='/js/loading.js') }}"></script>
+  <script src="{{ url_for('static', path='/js/map_common.js') }}"></script>
+  <script src="{{ url_for('static', path='/js/hex_clusters.js') }}"></script>
+{% endblock graphic_script %}
+{% block content %}
+  <div id="category-selection">
+    {% include "season_select.html" %}
+    <label for="category-select">
+      <span class="label-lead">Select a</span> Category:
+    </label>
+    <select class="visual-select" name="category-select" id="category-select">
+      {% for value, category in categories.items() %}
+        <option value="{{ value }}">{{ category[0] }}</option>
+      {% endfor %}
+    </select>
+    <span id="hex-summary"></span>
+  </div>
+  <div id="loading-visual-container">
+    <span id="loading-content"></span>
+  </div>
+  <div id="map-container"></div>
+  {% include "google_maps.html" %}
+{% endblock content %}

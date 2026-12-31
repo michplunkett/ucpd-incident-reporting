@@ -5,12 +5,25 @@ on:
   pull_request:
     branches: [ main ]
 
+permissions:
+  contents: read
+
 jobs:
   pre-commit:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7.0.0
-      - uses: actions/setup-python@v6.2.0
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@v10.0.1
         with:
           python-version: "3.14"
-      - uses: pre-commit/action@v3.0.1
+
+      - name: Cache the pre-commit hooks
+        uses: actions/cache@v6
+        with:
+          path: ~/.cache/pre-commit
+          key: pre-commit-${{ runner.os }}-py3.14-${{ hashFiles('.pre-commit-config.yaml') }}
+
+      - name: Run pre-commit
+        run: uv run --only-group dev pre-commit run --all-files --show-diff-on-failure --color=always

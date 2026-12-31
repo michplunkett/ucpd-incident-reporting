@@ -1,9 +1,9 @@
 import os
 
 # Application Constants
-LOGGING_FORMAT = "%(levelname)s:\t%(message)s"
 
 # Date/Time Constants
+CSV_DATE_TIME_FORMAT = "%Y-%m-%d %H:%M:%S%:z"
 TABLE_DATE_TIME_FORMAT = "%Y/%m/%d %H:%M"
 TIMEZONE_CHICAGO = "America/Chicago"
 UCPD_DATE_FORMAT = "%m/%d/%y %I:%M %p"
@@ -20,13 +20,9 @@ ENV_GCP_DEPLOY = os.getenv("GCP_DEPLOY", "").strip().lower() in {
 }
 
 # File Constants
-FILE_ENCODING_UTF_8 = "utf-8"
-FILE_OPEN_MODE_READ = "r"
 FILE_TYPE_JSON = "json"
 
 # Incident Constants
-KEY_COMMENTS = "comments"
-KEY_DISPOSITION = "disposition"
 KEY_ID = "ucpd_id"
 KEY_REPORTED = "reported"
 KEY_REPORTED_DATE = "reported_date"
@@ -37,3 +33,11 @@ KEY_VALIDATED_LOCATION = "validated_location"
 
 # Type Constants
 TYPE_INFORMATION = "Information"
+
+# Season Constants
+ALL_SEASONS = "all"
+# The season menu's values and labels, in the order they are listed.
+SEASON_OPTIONS = {
+    ALL_SEASONS: "All Seasons",
+    **{s.lower(): s for s in ("Spring", "Summer", "Fall", "Winter")},
+}

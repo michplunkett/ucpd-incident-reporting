@@ -1,6 +1,9 @@
 """Test the web application without ever connecting to Google Cloud."""
 
+import csv
+import io
 import json
+import re
 from datetime import date, datetime
 
 import polars as pl
@@ -17,6 +20,8 @@ from incident_reporting.utils.constants import (
     KEY_TYPE,
     KEY_VALIDATED_ADDRESS,
     KEY_VALIDATED_LOCATION,
+    SEASON_OPTIONS,
+    TIMEZONE_CHICAGO,
 )
 
 
@@ -68,6 +73,13 @@ def incidents_df():
     )
 
 
+def zoned_incidents_df():
+    """Give the report times a time zone, as the stored incidents have."""
+    return incidents_df().with_columns(
+        pl.col(KEY_REPORTED).dt.replace_time_zone(TIMEZONE_CHICAGO)
+    )
+
+
 def make_request(headers=None, client=("9.9.9.9", 1234)):
     return Request(
         {
@@ -89,6 +101,7 @@ def fake_nbd():
 @pytest.fixture
 def client(fake_nbd):
     main.app.dependency_overrides[main.get_client] = lambda: fake_nbd
+    main.cluster_cache.clear()
     yield TestClient(main.app)
     main.app.dependency_overrides.clear()
 
@@ -132,7 +145,14 @@ def test_status(client):
 
 
 @pytest.mark.parametrize(
-    "path", ["/", "/hourly_summation", "/yearly_table", "/yearly_summation"]
+    "path",
+    [
+        "/",
+        "/hex_clusters",
+        "/hourly_summation",
+        "/yearly_table",
+        "/yearly_summation",
+    ],
 )
 def test_pages_that_need_no_data(client, path):
     response = client.get(path)
@@ -188,6 +208,37 @@ def test_hourly_incidents(client):
     assert content["summer_hour_counts"][22]["y"] == 0
 
 
+@pytest.mark.parametrize(
+    ("path", "select_id", "options"),
+    [
+        (
+            "/hex_clusters",
+            "category-select",
+            ["violent", "sex_assault_gender", "narcotics"],
+        ),
+        *[
+            (path, "season-select", list(SEASON_OPTIONS))
+            for path in ("/hex_clusters", "/hourly_summation")
+        ],
+    ],
+)
+def test_page_menu_options(client, path, select_id, options):
+    page = client.get(path).text
+
+    select = page.split(f'id="{select_id}"')[1].split("</select>")[0]
+    assert re.findall(r'value="(\w+)"', select) == options
+
+
+def test_incident_clusters_are_cached_with_all_types(client, fake_nbd):
+    first = client.get("/incidents/clusters")
+    second = client.get("/incidents/clusters")
+
+    assert first.status_code == 200
+    assert list(first.json()) == list(main.CATEGORIES)
+    assert second.json() == first.json()
+    assert fake_nbd.exclude_requests == [False]
+
+
 def test_yearly_incidents(client):
     response = client.get("/incidents/yearly")
 
@@ -223,7 +274,7 @@ def test_yearly_incident_counts(fake_nbd, client):
 
 
 def test_all_incidents_download(fake_nbd, client):
-    fake_nbd.df = pl.DataFrame({KEY_ID: ["24-1", "24-2"], KEY_TYPE: ["a", "b"]})
+    fake_nbd.df = zoned_incidents_df()
 
     response = client.get("/incidents/all")
 
@@ -232,11 +283,25 @@ def test_all_incidents_download(fake_nbd, client):
     disposition = response.headers["content-disposition"]
     assert disposition.startswith("attachment; filename=ucpd-incident-data.")
     assert disposition.endswith(".csv")
-    assert response.text.splitlines() == [
-        f"{KEY_ID},{KEY_TYPE}",
-        "24-1,a",
-        "24-2,b",
-    ]
+    assert response.text == main.incidents_to_csv(fake_nbd.df)
+
+
+@pytest.mark.parametrize(
+    ("row", "column", "expected"),
+    [
+        (0, KEY_ID, "24-1"),
+        (0, KEY_REPORTED, "2024-05-31 09:30:00-05:00"),
+        (2, KEY_REPORTED_DATE, "2024-07-04"),
+        (0, KEY_VALIDATED_LOCATION, "41.79,-87.6"),
+        (1, KEY_VALIDATED_ADDRESS, ""),
+    ],
+)
+def test_incidents_to_csv(row, column, expected):
+    text = main.incidents_to_csv(zoned_incidents_df())
+
+    rows = list(csv.DictReader(io.StringIO(text)))
+    assert len(rows) == 3
+    assert rows[row][column] == expected
 
 
 def test_serialize_map_incidents():
