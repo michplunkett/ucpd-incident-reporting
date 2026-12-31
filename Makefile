@@ -16,6 +16,10 @@ lint: create-requirements
 create-requirements:
 	uv pip compile --generate-hashes pyproject.toml > requirements.txt
 
+.PHONY: test
+test:
+	pytest -vs tests/ --cov --cov-report=term-missing
+
 .PHONY: run
 run:
 	gunicorn incident_reporting.main:app --worker-class uvicorn.workers.UvicornWorker --reload
