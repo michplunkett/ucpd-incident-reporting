@@ -1,16 +1,5 @@
 let chart;
 
-let fallHours = [];
-let fallHourBreakdown = [];
-let springHours = [];
-let springHourBreakdown = [];
-let summerHours = [];
-let summerHourBreakdown = [];
-let totalHours = [];
-let totalHourBreakdown = [];
-let winterHours = [];
-let winterHourBreakdown = [];
-
 let selectedHours = [];
 let selectedHoursBreakdown = [];
 
@@ -27,6 +16,7 @@ Highcharts.setOptions({
   },
 });
 
+// biome-ignore lint/correctness/noUnusedVariables: called from another file
 function createVisual() {
   chart = Highcharts.chart("visual-container", {
     colors: ["#800000"],
@@ -101,19 +91,14 @@ function createVisual() {
   showLoadingContainer("Loading all season incident data...");
 
   getIncidents().then((r) => {
-    fallHours = r["fall_hour_counts"];
-    fallHourBreakdown = r["fall_breakdown_counts"];
-    springHours = r["spring_hour_counts"];
-    springHourBreakdown = r["spring_breakdown_counts"];
-    summerHours = r["summer_hour_counts"];
-    summerHourBreakdown = r["summer_breakdown_counts"];
-    totalHours = r["total_hour_counts"];
-    totalHourBreakdown = r["total_breakdown_counts"];
-    winterHours = r["winter_hour_counts"];
-    winterHourBreakdown = r["winter_breakdown_counts"];
+    const selectHours = (season) => {
+      // The response names the all season counts "total".
+      const name = season === "all" ? "total" : season;
+      selectedHours = r[`${name}_hour_counts`];
+      selectedHoursBreakdown = r[`${name}_breakdown_counts`];
+    };
 
-    selectedHours = totalHours;
-    selectedHoursBreakdown = totalHourBreakdown;
+    selectHours("all");
 
     chart.addSeries({
       name: "Hour of Day",
@@ -126,25 +111,11 @@ function createVisual() {
     document
       .getElementById("season-select")
       .addEventListener("change", (event) => {
-        const selectSeason = event.target.value;
-        if (selectSeason === "fall") {
-          selectedHours = fallHours;
-          selectedHoursBreakdown = fallHourBreakdown;
-        } else if (selectSeason === "spring") {
-          selectedHours = springHours;
-          selectedHoursBreakdown = springHourBreakdown;
-        } else if (selectSeason === "summer") {
-          selectedHours = summerHours;
-          selectedHoursBreakdown = summerHourBreakdown;
-        } else if (selectSeason === "winter") {
-          selectedHours = winterHours;
-          selectedHoursBreakdown = winterHourBreakdown;
-        } else if (selectSeason === "all season") {
-          selectedHours = totalHours;
-          selectedHoursBreakdown = totalHourBreakdown;
-        }
+        const season = event.target.value;
+        selectHours(season);
 
-        showLoadingContainer(`Loading ${selectSeason} incident data...`);
+        const label = season === "all" ? "all season" : season;
+        showLoadingContainer(`Loading ${label} incident data...`);
 
         setTimeout(() => {
           chart.drillUp();

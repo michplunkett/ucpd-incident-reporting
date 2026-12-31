@@ -75,7 +75,7 @@ body:has(#hex-summary) #map-container {
     grid-template-columns: max-content minmax(0, 1fr);
   }
 
-  #category-selection .label-lead {
+  body:has(#hex-summary) #category-selection .label-lead {
     display: none;
   }
 }

@@ -3,11 +3,11 @@ import pytest
 
 from incident_reporting.utils.clustering import (
     CATEGORIES,
-    SEASON_OPTIONS,
     cluster_points,
     create_cluster_map,
     create_hexagons,
 )
+from incident_reporting.utils.constants import SEASON_OPTIONS
 from incident_reporting.utils.incident_categories import (
     NARCOTIC_TYPES,
     SEX_ASSAULT_GENDER_TYPES,

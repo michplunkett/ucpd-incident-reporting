@@ -18,6 +18,7 @@ from incident_reporting.utils.constants import (
     KEY_TYPE,
     KEY_VALIDATED_ADDRESS,
     KEY_VALIDATED_LOCATION,
+    SEASON_OPTIONS,
 )
 
 
@@ -198,14 +199,21 @@ def test_hourly_incidents(client):
 
 
 @pytest.mark.parametrize(
-    ("select_id", "options"),
+    ("path", "select_id", "options"),
     [
-        ("season-select", ["all", "spring", "summer", "fall", "winter"]),
-        ("category-select", ["violent", "sex_assault_gender", "narcotics"]),
+        (
+            "/hex_clusters",
+            "category-select",
+            ["violent", "sex_assault_gender", "narcotics"],
+        ),
+        *[
+            (path, "season-select", list(SEASON_OPTIONS))
+            for path in ("/hex_clusters", "/hourly_summation")
+        ],
     ],
 )
-def test_hex_clusters_page_options(client, select_id, options):
-    page = client.get("/hex_clusters").text
+def test_page_menu_options(client, path, select_id, options):
+    page = client.get(path).text
 
     select = page.split(f'id="{select_id}"')[1].split("</select>")[0]
     assert re.findall(r'value="(\w+)"', select) == options

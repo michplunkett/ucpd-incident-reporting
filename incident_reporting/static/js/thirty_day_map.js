@@ -13,7 +13,7 @@ function createMap() {
 
   // Get incidents once the map is loaded
   getMapIncidents().then((r) => {
-    incidents = r["incidents"];
+    incidents = r.incidents;
 
     incidents.forEach((incident) => {
       const content = `

@@ -3,6 +3,7 @@
   UCPD Incident Reporter - Yearly Summation
 {% endblock title %}
 {% block graphic_script %}
+  {% include "highcharts.html" %}
   <script src="{{ url_for('static', path='/js/yearly_summation.js') }}"></script>
 {% endblock graphic_script %}
 {% block content %}

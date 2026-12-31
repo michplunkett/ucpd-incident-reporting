@@ -9,14 +9,7 @@
 {% endblock graphic_script %}
 {% block content %}
   <div id="category-selection">
-    <label for="season-select">
-      <span class="label-lead">Select a</span> Season:
-    </label>
-    <select class="visual-select" name="season-select" id="season-select">
-      {% for value, label in seasons.items() %}
-        <option value="{{ value }}">{{ label }}</option>
-      {% endfor %}
-    </select>
+    {% include "season_select.html" %}
     <label for="category-select">
       <span class="label-lead">Select a</span> Category:
     </label>

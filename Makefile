@@ -1,9 +1,5 @@
 .DEFAULT_GOAL := lint
 
-.PHONY: env
-env:
-	uv venv
-
 .PHONY: install
 install:
 	uv sync
@@ -14,7 +10,7 @@ lint: create-requirements
 
 .PHONY: create-requirements
 create-requirements:
-	uv pip compile --generate-hashes pyproject.toml > requirements.txt
+	uv export --no-dev --no-emit-project --output-file requirements.txt --quiet
 
 .PHONY: test
 test:

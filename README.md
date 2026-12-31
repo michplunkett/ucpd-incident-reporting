@@ -30,9 +30,8 @@ This application makes use of scraped incidents from the UCPD Daily Incident Rep
 
 ## Standard Commands
 - `make`: Runs `create-requirements` and `lint`, respectively.
-- `make create-requirements`: Creates an up-to-date `requirements.txt` file from `pyproject.toml`. App Engine installs from it.
+- `make create-requirements`: Creates an up-to-date `requirements.txt` file from the versions locked in `uv.lock`. App Engine installs from it.
 - `make deploy`: Deploys the application to Google App Engine.
-- `make env`: Creates a `uv` virtual environment.
 - `make install`: Installs the dependencies into `.venv`.
 - `make lint`: Runs `pre-commit` on the codebase.
 - `make run`: Starts the `FastAPI` application.

@@ -3,6 +3,7 @@ async function getIncidents() {
   return response.json();
 }
 
+// biome-ignore lint/correctness/noUnusedVariables: called from another file
 function createTable() {
   getIncidents().then((r) => {
     const table = new DataTable("#previous-year-incidents", {
@@ -31,7 +32,7 @@ function createTable() {
           target: 4,
         },
       ],
-      data: JSON.parse(r["incidents"]),
+      data: JSON.parse(r.incidents),
       layout: {
         topEnd: {
           search: {

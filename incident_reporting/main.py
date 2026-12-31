@@ -27,7 +27,6 @@ from incident_reporting.external.google_logger import init_logger
 from incident_reporting.external.google_nbd import GoogleNBD
 from incident_reporting.utils.clustering import (
     CATEGORIES,
-    SEASON_OPTIONS,
     create_cluster_map,
 )
 from incident_reporting.utils.constants import (
@@ -37,6 +36,7 @@ from incident_reporting.utils.constants import (
     KEY_TYPE,
     KEY_VALIDATED_ADDRESS,
     KEY_VALIDATED_LOCATION,
+    SEASON_OPTIONS,
     TABLE_DATE_TIME_FORMAT,
     TYPE_INFORMATION,
     UCPD_DATE_FORMAT,
@@ -197,7 +197,9 @@ def get_map_incidents(request: Request, client: IncidentClient) -> JSONResponse:
 )
 def hourly_summation(request: Request) -> Response:
     log_page_visit("Hourly summation", request)
-    return templates.TemplateResponse(request, "hourly_summation.html")
+    return templates.TemplateResponse(
+        request, "hourly_summation.html", {"seasons": SEASON_OPTIONS}
+    )
 
 
 @app.get(

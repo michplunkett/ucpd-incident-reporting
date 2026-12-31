@@ -57,4 +57,4 @@ indent = 2
 format_css = true
 use_gitignore = true
 quiet = true
-ignore = "H006,T028,H031,H021,H013,H011"
+ignore = "H006,T028,H021,H013,H011"

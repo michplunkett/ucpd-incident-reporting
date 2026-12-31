@@ -10,6 +10,7 @@ from collections.abc import Iterable
 import numpy as np
 from sklearn.cluster import HDBSCAN
 
+from incident_reporting.utils.constants import ALL_SEASONS, SEASON_OPTIONS
 from incident_reporting.utils.incident_categories import (
     NARCOTIC_TYPES,
     SEX_ASSAULT_GENDER_TYPES,
@@ -17,7 +18,6 @@ from incident_reporting.utils.incident_categories import (
 )
 from incident_reporting.utils.incident_types import split_incident_types
 
-ALL_SEASONS = "all"
 CATEGORIES = {
     "violent": ("Violent", VIOLENT_TYPES),
     "sex_assault_gender": (
@@ -26,12 +26,6 @@ CATEGORIES = {
     ),
     "narcotics": ("Narcotic-Related", NARCOTIC_TYPES),
 }
-# Listed in the same order as the other pages' season menus.
-SEASON_OPTIONS = {
-    ALL_SEASONS: "All Seasons",
-    **{s.lower(): s for s in ("Spring", "Summer", "Fall", "Winter")},
-}
-
 # The smallest cluster HDBSCAN may form, as a share of the points.
 CLUSTER_SHARE = 0.05
 MIN_CLUSTER_SIZE = 5

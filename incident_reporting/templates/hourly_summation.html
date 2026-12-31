@@ -3,20 +3,12 @@
   UCPD Incident Reporter - Hourly Summation
 {% endblock title %}
 {% block graphic_script %}
+  {% include "highcharts.html" %}
   <script src="{{ url_for('static', path='/js/loading.js') }}"></script>
   <script src="{{ url_for('static', path='/js/hourly_summation.js') }}"></script>
 {% endblock graphic_script %}
 {% block content %}
-  <div id="category-selection">
-    <label for="season-select">Select a Season:</label>
-    <select class="visual-select" name="season-select" id="season-select">
-      <option value="all season">All Seasons</option>
-      <option value="spring">Spring</option>
-      <option value="summer">Summer</option>
-      <option value="fall">Fall</option>
-      <option value="winter">Winter</option>
-    </select>
-  </div>
+  <div id="category-selection">{% include "season_select.html" %}</div>
   <div id="loading-visual-container">
     <span id="loading-content"></span>
   </div>

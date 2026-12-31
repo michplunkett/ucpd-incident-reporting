@@ -64,6 +64,7 @@ const mapStyles = [
     ],
   },
 ];
+// biome-ignore lint/correctness/noUnusedVariables: called from another file
 function createBaseMap() {
   const baseMap = new google.maps.Map(
     document.getElementById("map-container"),

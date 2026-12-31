@@ -11,10 +11,11 @@ Highcharts.setOptions({
   },
 });
 
+// biome-ignore lint/correctness/noUnusedVariables: called from another file
 function createVisual() {
   getIncidents().then((r) => {
-    const counts = r["counts"];
-    const types = r["types"];
+    const counts = r.counts;
+    const types = r.types;
 
     Highcharts.chart("visual-container", {
       colors: ["#800000"],

@@ -15,8 +15,7 @@ async function getClusters() {
 }
 
 function hexColor(count, lowest, highest) {
-  const share =
-    highest === lowest ? 1 : (count - lowest) / (highest - lowest);
+  const share = highest === lowest ? 1 : (count - lowest) / (highest - lowest);
   return hexColors[Math.round(share * (hexColors.length - 1))];
 }
 
@@ -52,7 +51,7 @@ function drawHexagons() {
     return hexagon;
   });
 
-  document.getElementById("hex-summary").innerText = bins.length
+  document.getElementById("hex-summary").textContent = bins.length
     ? `Incidents per hexagon: ${lowest} (yellow) to ${highest} (dark red).`
     : "Not enough clustered incidents to show for this selection.";
 }
