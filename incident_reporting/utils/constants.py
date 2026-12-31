@@ -30,6 +30,7 @@ KEY_REPORTED = "reported"
 KEY_REPORTED_DATE = "reported_date"
 KEY_SEASON = "season"
 KEY_TYPE = "incident"
+KEY_TYPES = "types"
 KEY_VALIDATED_ADDRESS = "validated_address"
 KEY_VALIDATED_LOCATION = "validated_location"
 

@@ -17,6 +17,7 @@ from incident_reporting.utils.constants import (
     KEY_REPORTED_DATE,
     KEY_SEASON,
     KEY_TYPE,
+    KEY_TYPES,
     KEY_VALIDATED_ADDRESS,
     KEY_VALIDATED_LOCATION,
     SEASON_OPTIONS,
@@ -305,6 +306,30 @@ def test_serialize_map_incidents():
     assert len(incidents) == 2
     assert incidents[1][KEY_REPORTED] == "07/04/2024"
     assert incidents[1][KEY_VALIDATED_LOCATION] == [41.78, -87.59]
+
+
+@pytest.mark.parametrize(
+    ("row", "expected"),
+    [(0, ["Theft"]), (1, ["Information"])],
+)
+def test_serialized_map_incidents_list_their_types(row, expected):
+    assert (
+        main.serialize_map_incidents(incidents_df())[row][KEY_TYPES] == expected
+    )
+
+
+@pytest.mark.parametrize(
+    ("incident_type", "expected"),
+    [
+        ("Theft / Battery", ["Theft", "Battery"]),
+        ("Attempted Theft", ["Attempted Theft"]),
+        ("Motor Vehicle\nTheft", ["Motor Vehicle Theft"]),
+    ],
+)
+def test_serialized_map_incident_types_are_whole(incident_type, expected):
+    df = incidents_df().with_columns(pl.lit(incident_type).alias(KEY_TYPE))
+
+    assert main.serialize_map_incidents(df)[0][KEY_TYPES] == expected
 
 
 @pytest.mark.parametrize(

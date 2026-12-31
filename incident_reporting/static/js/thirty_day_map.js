@@ -54,6 +54,7 @@ function createMap() {
         });
       });
 
+      marker.incidentTypes = incident.types;
       markers.push(marker);
     });
   });
@@ -69,14 +70,9 @@ function createMap() {
 
       const selectValue = event.target.value;
       markers.forEach((marker) => {
-        if (
-          selectValue === "" ||
-          (selectValue !== "" && marker.title.includes(selectValue))
-        ) {
-          marker.setMap(map);
-        } else {
-          marker.setMap(null);
-        }
+        const isShown =
+          selectValue === "" || marker.incidentTypes.includes(selectValue);
+        marker.setMap(isShown ? map : null);
       });
     });
 }

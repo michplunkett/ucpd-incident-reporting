@@ -4,7 +4,7 @@ import json
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from datetime import date
-from http import HTTPMethod, HTTPStatus
+from http import HTTPStatus
 from pathlib import Path
 from threading import Lock
 from typing import Annotated
@@ -12,7 +12,6 @@ from typing import Annotated
 import polars as pl
 from cachetools import TTLCache, cached
 from fastapi import Depends, FastAPI, Request
-from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import (
     HTMLResponse,
     JSONResponse,
@@ -35,6 +34,7 @@ from incident_reporting.utils.constants import (
     KEY_REPORTED_DATE,
     KEY_SEASON,
     KEY_TYPE,
+    KEY_TYPES,
     KEY_VALIDATED_ADDRESS,
     KEY_VALIDATED_LOCATION,
     SEASON_OPTIONS,
@@ -43,7 +43,10 @@ from incident_reporting.utils.constants import (
     UCPD_DATE_FORMAT,
     UCPD_MDY_DATE_FORMAT,
 )
-from incident_reporting.utils.incident_types import count_incident_types
+from incident_reporting.utils.incident_types import (
+    count_incident_types,
+    split_incident_types,
+)
 from incident_reporting.utils.season_functions import (
     create_hour_and_breakdown_counts,
     create_seasonal_incident_totals,
@@ -78,19 +81,6 @@ app.mount(
 templates = Jinja2Templates(directory=str(Path(base_dir, "templates")))
 templates.env.globals["goatcounter_code"] = ENV_GOATCOUNTER_CODE
 
-app.add_middleware(
-    CORSMiddleware,
-    allow_origins=[
-        "http://0.0.0.0:8000",
-        "https://0.0.0.0:8000",
-        "https://total-thinker-381819.uc.r.appspot.com/",
-        "https://ucpd-incident-reporter.michplunkett.com/",
-    ],
-    allow_credentials=True,
-    allow_methods=[HTTPMethod.GET],
-    allow_headers=["*"],
-)
-
 
 def get_client(request: Request) -> GoogleNBD:
     """Provide the Datastore client. Tests override this dependency."""
@@ -110,6 +100,8 @@ def serialize_map_incidents(df: pl.DataFrame) -> list[dict]:
         incident[KEY_REPORTED_DATE] = incident[KEY_REPORTED_DATE].strftime(
             UCPD_DATE_FORMAT
         )
+        # The map's type filter matches whole types, so they are sent split up.
+        incident[KEY_TYPES] = split_incident_types(incident[KEY_TYPE])
     return incidents
 
 
